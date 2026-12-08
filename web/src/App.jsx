@@ -6,15 +6,16 @@ import CustomerPortal from './CustomerPortal';
 import AdminApp from './AdminApp.jsx';
 import './App.css';
 
-// في App.jsx - تحديث المسار
 function App() {
   return (
-    <Router>
+    <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <div className="App">
         <Routes>
+          <Route path="/customer" element={<CustomerPortal />} />
           <Route path="/customer/:customerSlug" element={<CustomerPortal />} />
           <Route path="/admin/*" element={<AdminApp />} />
           <Route path="/" element={<AdminApp />} />
+          <Route path="*" element={<AdminApp />} />
         </Routes>
       </div>
     </Router>

@@ -1,6 +1,5 @@
-/* src/index.css */
+/* src/index.css — base reset only. Theme tokens live in theme.css. */
 
-/* CSS Reset وتنسيقات أساسية */
 * {
   margin: 0;
   padding: 0;
@@ -14,26 +13,20 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
   line-height: 1.6;
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 }
 
-/* تنسيقات النصوص العربية */
 [dir="rtl"] {
   text-align: right;
 }
 
-/* تنسيقات للأزرار */
-button {
-  font-family: 'Tajawal', sans-serif;
-}
-
-/* تنسيقات للحقول */
-input, select, textarea {
+button,
+input,
+select,
+textarea {
   font-family: 'Tajawal', sans-serif;
 }
