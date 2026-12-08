@@ -10,18 +10,19 @@
 </head>
 
 <body>
+  <script src="ui-icons.js"></script>
 
   <div id="connection-status" class="connection-status"></div>
 
   <header>
     <h1><span class="mohamed"> التنبيهات</span></h1>
     <nav>
-      <button id="nav-home" onclick="loadPage('index.html')">الرئيسية</button>
-      <button id="nav-products" onclick="loadPage('products.html')">المنتجات</button>
-      <button id="nav-customers" onclick="loadPage('customers.html')">العملاء</button>
-      <button id="nav-dashboard" onclick="loadPage('dashboard.html')">لوحة التحكم</button>
+      <button id="nav-home" onclick="loadPage('index.html')"><svg class="ui-icon"><use href="#i-home"></use></svg>الرئيسية</button>
+      <button id="nav-products" onclick="loadPage('products.html')"><svg class="ui-icon"><use href="#i-box"></use></svg>المنتجات</button>
+      <button id="nav-customers" onclick="loadPage('customers.html')"><svg class="ui-icon"><use href="#i-users"></use></svg>العملاء</button>
+      <button id="nav-dashboard" onclick="loadPage('dashboard.html')"><svg class="ui-icon"><use href="#i-chart"></use></svg>لوحة التحكم</button>
       <button id="nav-alerts" onclick="loadPage('alerts.html')" class="active" style="position: relative;">
-        🔔 التنبيهات
+        <svg class="ui-icon"><use href="#i-bell"></use></svg>التنبيهات
         <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px; 
                  background: red; color: white; 
                  border-radius: 50%; padding: 2px 6px; 
@@ -81,8 +82,8 @@
         <input type="text" id="editAlertCategory">
 
         <div class="modal-actions">
-          <button type="submit">💾 حفظ</button>
-          <button type="button" onclick="closeAlertEditModal()">❌ إلغاء</button>
+          <button type="submit"><svg class="ui-icon"><use href="#i-save"></use></svg>حفظ</button>
+          <button type="button" onclick="closeAlertEditModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
         </div>
       </form>
     </div>

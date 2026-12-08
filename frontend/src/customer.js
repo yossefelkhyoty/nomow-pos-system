@@ -9,6 +9,11 @@ let totalReturns = 0;
 let totalPayments = 0;
 let currentMonth = new Date().getMonth() + 1;
 let currentYear = new Date().getFullYear();
+let recentDates = [];
+const MONTH_NAMES = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+];
 
 // PORMET Fix: Centralized auto-save system (matching renderer.js)
 let isSaving = false;
@@ -29,6 +34,14 @@ const inventoryUpdateTimers = new Map();
 
 // PORMET Fix 8: Product search cache
 const productCache = new Map();
+
+// تاريخ محلي (وليس UTC) لتجنب تسجيل العمليات في اليوم السابق بعد منتصف الليل
+function getLocalDateString(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
 
 // PORMET Fix 4: Updated focus handling with per-row counters
 let isInputFocused = false;
@@ -121,7 +134,7 @@ async function processSaveQueue() {
 
     isProcessingQueue = true;
     isSaving = true;
-    showSaveIndicator('💾 جاري الحفظ...', '#2196F3');
+    showSaveIndicator('جاري الحفظ...', '#2196F3');
 
     while (saveQueue.length > 0) {
         const row = saveQueue.shift();
@@ -161,7 +174,7 @@ async function processSaveQueue() {
     }
 
     hideSaveIndicator();
-    showSaveIndicator('✓ تم الحفظ بنجاح', '#4CAF50');
+    showSaveIndicator('تم الحفظ بنجاح', '#4CAF50');
 
     isSaving = false;
     isProcessingQueue = false;
@@ -188,7 +201,7 @@ function extractTransactionData(row) {
     const quantity = Number(quantityInput.value) || 0;
     const price = Number(priceInput.value) || 0;
     const notes = notesInput ? notesInput.value.trim() : '';
-    const date = dateInput ? dateInput.value : new Date().toISOString().split('T')[0];
+    const date = dateInput ? dateInput.value : getLocalDateString();
 
     // تحويل الوقت من 12 إلى 24 ساعة للحفظ
     const timeValue = timeInput ? timeInput.value.trim() : '';
@@ -237,7 +250,7 @@ async function updateBalanceRealtime() {
 
 ipcRenderer.on('customer-account-data', async (event, { customer }) => {
     if (customer) {
-        document.getElementById('customerName').textContent = `👤 ${customer.name}`;
+        document.getElementById('customerName').textContent = customer.name;
         await updateBalanceRealtime();
 
         // تعيين الشهر والسنة الحاليين في الاختيارات تلقائياً
@@ -286,6 +299,7 @@ function loadYearData() {
     document.getElementById('view-mode-all').classList.add('active');
 
     const year = document.getElementById('yearPicker').value;
+    currentYear = parseInt(year);
     document.getElementById('currentMonthName').textContent = `سنة ${year}`;
 
     ipcRenderer.send('get-customer-transactions-by-year', { customerId, year });
@@ -340,15 +354,12 @@ window.loadYearData = loadYearData;
 
 // ========== تحديث اسم الشهر المعروض ==========
 function updateMonthName() {
-    const monthNames = [
-        'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-        'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
-    ];
-
     const month = document.getElementById('monthPicker').value;
-    const monthName = monthNames[parseInt(month) - 1];
+    const monthName = MONTH_NAMES[parseInt(month) - 1];
 
     document.getElementById('currentMonthName').textContent = monthName;
+    const paymentTitle = document.getElementById('paymentHistoryMonthName');
+    if (paymentTitle) paymentTitle.textContent = monthName;
 }
 
 // ========== تحميل تاريخ المدفوعات ==========
@@ -356,6 +367,9 @@ async function loadPaymentHistory() {
     try {
         const month = document.getElementById('monthPicker').value;
         const year = document.getElementById('yearPicker').value;
+
+        const title = document.getElementById('paymentHistoryMonthName');
+        if (title) title.textContent = MONTH_NAMES[parseInt(month) - 1] || '';
 
         const payments = await ipcRenderer.invoke('get-customer-payments-by-month', {
             customerId,
@@ -382,8 +396,8 @@ async function loadPaymentHistory() {
                 <td>${payment.payment_method === 'wallet' ? 'محفظة إلكترونية' : 'نقدي'}</td>
                 <td>${payment.notes || ''}</td>
                 <td>
-                    <button onclick="editPayment(${payment.id})" class="btn-small">✏️ تعديل</button>
-                    <button onclick="deletePayment(${payment.id}, ${payment.amount}, '${payment.date}', '${payment.payment_method}', '${payment.notes || ''}')" class="btn-small btn-danger">🗑 حذف</button>
+                    <button onclick="editPayment(${payment.id})" class="btn-small"><svg class="ui-icon"><use href="#i-pencil"></use></svg>تعديل</button>
+                    <button onclick="deletePayment(${payment.id}, ${payment.amount}, '${payment.date}', '${payment.payment_method}', '${payment.notes || ''}')" class="btn-small btn-danger"><svg class="ui-icon"><use href="#i-trash"></use></svg>حذف</button>
                 </td>
             `;
         });
@@ -441,7 +455,7 @@ function autoAddNewRow(currentRow) {
             // تلوين خفيف للصف المضاف تلقائياً
             newRow.style.backgroundColor = '#f8f9fa';
 
-            showSaveIndicator('✓ تم إضافة صف جديد', '#4CAF50');
+            showSaveIndicator('تم إضافة صف جديد', '#4CAF50');
         }
     }
 }
@@ -481,13 +495,13 @@ function searchProductCached(searchTerm, row) {
                     const product = products[0]; // نأخذ أول نتيجة
                     updateRowWithProduct(product, row);
                 } else {
-                    showSaveIndicator('✗ لم يتم العثور على المنتج', '#F44336');
+                    showSaveIndicator('لم يتم العثور على المنتج', '#F44336');
                     resetProductRow(row);
                 }
             })
             .catch(err => {
                 console.error('Error searching product:', err);
-                showSaveIndicator('✗ خطأ في البحث عن المنتج', '#F44336');
+                showSaveIndicator('خطأ في البحث عن المنتج', '#F44336');
             });
     }, 500);
 }
@@ -509,27 +523,14 @@ function updateRowWithProduct(product, row) {
     row.dataset.serialNumber = product.serial_number;
     row.dataset.oldQty = '1'; // حفظ oldQty لتتبع التغييرات
 
-    // تحديث المخزون فقط إذا كان المنتج جديد (لم يتم ملء البيانات من قبل)
-    // لكن لا نضيف الكمية هنا لأن autoFillProductFromSerialInCustomer سيتعامل معها
-    // أو إذا تم استدعاء updateRowWithProduct مباشرة (ليس من autoFill)
-    // نتحقق من أن initialQuantity غير موجودة لتجنب الإضافة المزدوجة
-    if (!oldProductId || oldProductId != product.id) {
-        if (!row.dataset.initialQuantity) {
-            const type = row.dataset.type || 'sale';
-            const quantity = 1;
-            if (type === 'return') {
-                scheduleInventoryUpdate(product.id, quantity);
-            } else {
-                scheduleInventoryUpdate(product.id, -quantity);
-            }
-            row.dataset.initialQuantity = quantity.toString();
-        }
-    }
+    // ملاحظة: تحديث المخزون أصبح مسؤولية الـ backend عند حفظ المعاملة
+    // حتى لا يتم خصم الكمية مرتين أو فقدانها عند إغلاق الصفحة.
+    row.dataset.initialQuantity = '1';
 
     // حفظ الصف تلقائياً
     scheduleAutoSave(row);
 
-    showSaveIndicator('✓ تم تحميل المنتج', '#4CAF50');
+    showSaveIndicator('تم تحميل المنتج', '#4CAF50');
 }
 
 function resetProductRow(row) {
@@ -576,33 +577,11 @@ async function autoFillProductFromSerialInCustomer(serialNumber, row) {
                 }
             }
 
-            // تحديث المخزون إذا تغير المنتج
-            if (oldProductId && oldProductId != product.id) {
-                // إرجاع الكمية للمنتج القديم
-                const oldQuantity = Number(quantityInput?.value) || 1;
-                const oldType = row.dataset.type || 'sale';
-                if (oldType === 'return') {
-                    scheduleInventoryUpdate(parseInt(oldProductId), -oldQuantity);
-                } else {
-                    scheduleInventoryUpdate(parseInt(oldProductId), oldQuantity);
-                }
-            }
-
-            // تقليل الكمية في قاعدة البيانات (للمبيعات) أو زيادتها (للمرتجع)
-            // فقط إذا كان المنتج جديد (لم يتم ملء البيانات من قبل)
+            // تحديث المخزون أصبح مسؤولية الـ backend عند حفظ المعاملة.
+            // نحتفظ فقط ببيانات الصف اللازمة للحفظ.
             if (!oldProductId || oldProductId != product.id) {
-                const quantity = Number(quantityInput?.value) || 1;
-                if (type === 'return') {
-                    // للمرتجع: نزيد الكمية
-                    scheduleInventoryUpdate(product.id, quantity);
-                } else {
-                    // للمبيعات: نقلل الكمية
-                    scheduleInventoryUpdate(product.id, -quantity);
-                }
-
-                // حفظ الكمية الأولية في dataset لتتبع التغييرات
-                row.dataset.initialQuantity = quantity.toString();
-                row.dataset.oldQty = quantity.toString(); // تحديث oldQty أيضاً
+                row.dataset.initialQuantity = (Number(quantityInput?.value) || 1).toString();
+                row.dataset.oldQty = (Number(quantityInput?.value) || 1).toString();
             }
 
             // إظهار إشعار بصري
@@ -613,7 +592,7 @@ async function autoFillProductFromSerialInCustomer(serialNumber, row) {
                 }, 1000);
             }
 
-            showSaveIndicator('✓ تم تحميل المنتج', '#4CAF50');
+            showSaveIndicator('تم تحميل المنتج', '#4CAF50');
             scheduleAutoSave(row);
             debouncedUpdateSummary();
         }
@@ -622,14 +601,25 @@ async function autoFillProductFromSerialInCustomer(serialNumber, row) {
     }
 }
 
-// PORMET Fix 7: Optimized inventory update with debounce
+// تحديث المخزون: تُجمع التغييرات بدلاً من إلغاء المؤقت السابق
+// (كانت إضافة صفين لنفس المنتج خلال أقل من 800ms تُفقد إحداهما)
 function scheduleInventoryUpdate(productId, change) {
-    clearTimeout(inventoryUpdateTimers.get(productId));
+    const key = String(productId);
+    const pending = inventoryUpdateTimers.get(key);
+    const totalChange = (pending ? pending.change : 0) + (Number(change) || 0);
+
+    if (pending && pending.timeout) {
+        clearTimeout(pending.timeout);
+    }
+
     const timeout = setTimeout(() => {
-        ipcRenderer.send('update-product-quantity', { productId, change });
-        inventoryUpdateTimers.delete(productId);
+        if (totalChange !== 0) {
+            ipcRenderer.send('update-product-quantity', { productId: Number(productId), change: totalChange });
+        }
+        inventoryUpdateTimers.delete(key);
     }, 800);
-    inventoryUpdateTimers.set(productId, timeout);
+
+    inventoryUpdateTimers.set(key, { timeout, change: totalChange });
 }
 
 // ========== عرض الاقتراحات التلقائية ==========
@@ -738,33 +728,18 @@ async function deleteRow(btn) {
     const confirmed = await appConfirm(msg, 'حذف صنف');
     if (!confirmed) return;
 
-    const productId = row.dataset.productId;
-    const qty = parseFloat(row.querySelector('.quantity').value) || 1;
     const trxId = row.dataset.trxId;
-    const type = row.dataset.type;
 
-    if (productId) {
-        // تحديث المخزون حسب نوع الصف
-        let change = 0;
-        if (type === 'return') {
-            // للمرتجعات: ننقص الكمية من المخزون (نعكس الإضافة السابقة)
-            change = -qty;
-        } else {
-            // للمبيعات: نزيد الكمية في المخزون (نعكس الخصم السابق)
-            change = qty;
-        }
-
-        scheduleInventoryUpdate(productId, change);
-    }
-
+    // إذا كانت المعاملة محفوظة، الـ backend سيعيد المخزون عند الحذف.
+    // إذا كانت غير محفوظة فلا يوجد أي تغيير مخزون يجب عكسه.
     if (trxId) {
-        ipcRenderer.send('delete-customer-transaction', parseInt(trxId));
+        await ipcRenderer.invoke('delete-customer-transaction', parseInt(trxId));
     }
 
     row.remove();
     debouncedUpdateSummary();
     debouncedUpdateBalance();
-    showSaveIndicator('✓ تم الحذف', '#4CAF50');
+    showSaveIndicator('تم الحذف', '#4CAF50');
 }
 
 // ========== البحث عن منتجات ==========
@@ -805,7 +780,7 @@ function setupProductSearch() {
             infoSpan.style.flex = '1';
 
             const printBtn = document.createElement('button');
-            printBtn.textContent = '🖨️';
+            printBtn.innerHTML = '<svg class="ui-icon"><use href="#i-printer"></use></svg>';
             printBtn.title = 'طباعة استيكر باركود';
             printBtn.className = 'btn-small';
             printBtn.style.marginRight = '10px';
@@ -819,7 +794,7 @@ function setupProductSearch() {
 
             infoSpan.addEventListener('click', () => {
                 // البحث عن صف موجود بنفس المنتج في نفس التاريخ
-                const today = new Date().toISOString().split('T')[0];
+                const today = getLocalDateString();
                 const existingRow = Array.from(document.querySelectorAll('#customerTransactionTable tr[data-product-id="' + p.id + '"]'))
                     .find(row => row.querySelector('.date').value === today && row.dataset.type === 'sale');
 
@@ -848,9 +823,7 @@ function setupProductSearch() {
                     scheduleAutoSave(row);
                 }
 
-                // خصم من المخزون
-                scheduleInventoryUpdate(p.id, -1);
-
+                // لا نعدل المخزون هنا؛ الـ backend يحدّثه عند حفظ المعاملة.
                 container.innerHTML = '';
                 searchInput.value = '';
             });
@@ -932,7 +905,7 @@ function addPayment() {
     const notes = notesInput.value || '';
 
     if (amount <= 0) {
-        showSaveIndicator('✗ يرجى إدخال مبلغ صحيح', '#F44336');
+        showSaveIndicator('يرجى إدخال مبلغ صحيح', '#F44336');
         amountInput.focus();
         return;
     }
@@ -950,7 +923,7 @@ function addPayment() {
         customer_id: customerId,
         amount,
         payment_method: method,
-        date: new Date().toISOString().split('T')[0],
+        date: getLocalDateString(),
         time: time24, // نحفظ بصيغة 24 ساعة في قاعدة البيانات
         notes
     };
@@ -958,11 +931,11 @@ function addPayment() {
     ipcRenderer.invoke('add-payment', payment)
         .then(res => {
             if (res.success) {
-                showSaveIndicator('✓ تم تسجيل الدفع', '#4CAF50');
+                showSaveIndicator('تم تسجيل الدفع', '#4CAF50');
 
                 // إذا كان دفع نقدي، أضف للصفحة الرئيسية
                 if (method === 'cash') {
-                    const customerName = document.getElementById('customerName').textContent.replace('👤 ', '');
+                    const customerName = document.getElementById('customerName').textContent;
                     ipcRenderer.send('add-main-transaction', {
                         date: payment.date,
                         item: `${customerName} - دفع`,
@@ -982,12 +955,12 @@ function addPayment() {
                 debouncedUpdateBalance();
                 loadPaymentHistory();
             } else {
-                showSaveIndicator('✗ فشل في تسجيل الدفع', '#F44336');
+                showSaveIndicator('فشل في تسجيل الدفع', '#F44336');
             }
         })
         .catch(err => {
             console.error("Error adding payment:", err);
-            showSaveIndicator('✗ خطأ في تسجيل الدفع', '#F44336');
+            showSaveIndicator('خطأ في تسجيل الدفع', '#F44336');
         });
 }
 
@@ -997,7 +970,7 @@ function editPayment(paymentId) {
     ipcRenderer.invoke('get-payment-by-id', paymentId)
         .then(payment => {
             if (!payment) {
-                showSaveIndicator('✗ لم يتم العثور على الدفعة', '#F44336');
+                showSaveIndicator('لم يتم العثور على الدفعة', '#F44336');
                 return;
             }
 
@@ -1039,8 +1012,8 @@ function editPayment(paymentId) {
                         <input type="text" id="editPaymentNotes" value="${payment.notes || ''}" style="width: 100%; padding: 8px;">
                     </div>
                     <div style="display: flex; justify-content: space-between;">
-                        <button onclick="saveEditedPayment(${paymentId})" style="padding: 10px 20px; background: #4CAF50; color: white; border: none; border-radius: 5px;">💾 حفظ</button>
-                        <button onclick="closeEditModal()" style="padding: 10px 20px; background: #F44336; color: white; border: none; border-radius: 5px;">❌ إلغاء</button>
+                        <button onclick="saveEditedPayment(${paymentId})" style="padding: 10px 20px; background: #4CAF50; color: white; border: none; border-radius: 5px;"><svg class="ui-icon"><use href="#i-save"></use></svg>حفظ</button>
+                        <button onclick="closeEditModal()" style="padding: 10px 20px; background: #F44336; color: white; border: none; border-radius: 5px;"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
                     </div>
                 </div>
             `;
@@ -1055,7 +1028,7 @@ function editPayment(paymentId) {
                 const notes = document.getElementById('editPaymentNotes').value;
 
                 if (amount <= 0) {
-                    showSaveIndicator('✗ يرجى إدخال مبلغ صحيح', '#F44336');
+                    showSaveIndicator('يرجى إدخال مبلغ صحيح', '#F44336');
                     return;
                 }
 
@@ -1077,7 +1050,7 @@ function editPayment(paymentId) {
                 ipcRenderer.invoke('update-payment', updatedPayment)
                     .then(result => {
                         if (result.success) {
-                            showSaveIndicator('✓ تم تعديل الدفعة', '#4CAF50');
+                            showSaveIndicator('تم تعديل الدفعة', '#4CAF50');
                             closeEditModal();
                             loadPaymentHistory();
                             debouncedUpdateSummary();
@@ -1085,12 +1058,12 @@ function editPayment(paymentId) {
 
                             // إذا تم تغيير المبلغ وكان الدفع نقدي، نحدث الصفحة الرئيسية
                             if (method === 'cash' && amount !== payment.amount) {
-                                const customerName = document.getElementById('customerName').textContent.replace('👤 ', '');
+                                const customerName = document.getElementById('customerName').textContent;
                                 const difference = amount - payment.amount;
 
                                 if (difference !== 0) {
                                     ipcRenderer.send('add-main-transaction', {
-                                        date: new Date().toISOString().split('T')[0],
+                                        date: getLocalDateString(),
                                         item: `${customerName} - تعديل دفعة`,
                                         account: difference > 0 ? difference : 0,
                                         withdraw: difference < 0 ? Math.abs(difference) : 0,
@@ -1099,7 +1072,7 @@ function editPayment(paymentId) {
                                 }
                             }
                         } else {
-                            showSaveIndicator('✗ فشل في تعديل الدفعة', '#F44336');
+                            showSaveIndicator('فشل في تعديل الدفعة', '#F44336');
                         }
                     });
             };
@@ -1110,13 +1083,13 @@ function editPayment(paymentId) {
         })
         .catch(err => {
             console.error('Error getting payment:', err);
-            showSaveIndicator('✗ خطأ في تحميل بيانات الدفعة', '#F44336');
+            showSaveIndicator('خطأ في تحميل بيانات الدفعة', '#F44336');
         });
 }
 
 // ========== حذف دفعة ==========
 function deletePayment(paymentId, amount, paymentDate, paymentMethod, notes) {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
     const isSameDay = paymentDate === today;
 
     // حذف الدفعة أولاً
@@ -1125,7 +1098,7 @@ function deletePayment(paymentId, amount, paymentDate, paymentMethod, notes) {
             if (result.success) {
                 // إذا كانت الدفعة نقدية، نتعامل مع الصفحة الرئيسية
                 if (paymentMethod === 'cash') {
-                    const customerName = document.getElementById('customerName').textContent.replace('👤 ', '');
+                    const customerName = document.getElementById('customerName').textContent;
 
                     if (isSameDay) {
                         // إذا كان نفس اليوم، نضيف سحب بنفس المبلغ
@@ -1148,17 +1121,17 @@ function deletePayment(paymentId, amount, paymentDate, paymentMethod, notes) {
                     }
                 }
 
-                showSaveIndicator('✓ تم حذف الدفعة', '#4CAF50');
+                showSaveIndicator('تم حذف الدفعة', '#4CAF50');
                 loadPaymentHistory();
                 debouncedUpdateSummary();
                 debouncedUpdateBalance();
             } else {
-                showSaveIndicator('✗ فشل في حذف الدفعة', '#F44336');
+                showSaveIndicator('فشل في حذف الدفعة', '#F44336');
             }
         })
         .catch(err => {
             console.error('Error deleting payment:', err);
-            showSaveIndicator('✗ خطأ في حذف الدفعة', '#F44336');
+            showSaveIndicator('خطأ في حذف الدفعة', '#F44336');
         });
 }
 
@@ -1182,21 +1155,47 @@ async function updateSummary() {
             }
         });
 
-        // الحصول على إجمالي المدفوعات
+        // المدفوعات المحسوبة على نفس الفترة المعروضة (وليس كل الفترات)
         const payments = await ipcRenderer.invoke('get-customer-payments', customerId);
-        const totalPayments = payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+        const today = getLocalDateString();
+        const periodPayments = payments.filter(payment => {
+            if (!payment || !payment.date) return false;
+            const parts = String(payment.date).split('-');
+            const paymentYear = Number(parts[0]);
+            const paymentMonth = Number(parts[1]);
+
+            if (currentViewMode === 'month') {
+                return paymentMonth === currentMonth && paymentYear === currentYear;
+            }
+            if (currentViewMode === 'year') {
+                return paymentYear === currentYear;
+            }
+            if (currentViewMode === 'today') {
+                return payment.date === today;
+            }
+            if (currentViewMode === 'recent') {
+                return recentDates.includes(payment.date);
+            }
+            return true;
+        });
+
+        totalPayments = periodPayments.reduce((sum, payment) => sum + Number(payment.amount), 0);
 
         const netAmount = totalSales - totalReturns - totalPayments;
 
         const totalSalesEl = document.getElementById('totalSales');
         const totalReturnsEl = document.getElementById('totalReturns');
-        const totalPaymentsEl = document.getElementById('totalPayments'); // تحتاج لإضافة هذا العنصر في HTML
+        const totalPaymentsEl = document.getElementById('totalPayments');
         const netAmountEl = document.getElementById('netAmount');
 
         if (totalSalesEl) totalSalesEl.textContent = totalSales.toFixed(2);
         if (totalReturnsEl) totalReturnsEl.textContent = totalReturns.toFixed(2);
         if (totalPaymentsEl) totalPaymentsEl.textContent = totalPayments.toFixed(2);
-        if (netAmountEl) netAmountEl.textContent = netAmount.toFixed(2);
+        if (netAmountEl) {
+            netAmountEl.textContent = netAmount.toFixed(2);
+            netAmountEl.classList.toggle('negative', netAmount < 0);
+            netAmountEl.classList.toggle('positive', netAmount > 0);
+        }
     } catch (err) {
         console.error("Error updating summary:", err);
     }
@@ -1213,11 +1212,6 @@ function setupListeners(row) {
     const notesInput = row.querySelector('.notes');
     const dateInput = row.querySelector('.date');
     const timeInput = row.querySelector('.time');
-    // استخدام dataset لتخزين oldQty لتكون قابلة للوصول من أي مكان
-    if (!row.dataset.oldQty) {
-        row.dataset.oldQty = (Number(qtyInput.value) || 1).toString();
-    }
-    let oldQty = Number(row.dataset.oldQty) || 1;
 
     const updateTotal = () => {
         const quantity = Number(qtyInput.value) || 1;
@@ -1276,27 +1270,7 @@ function setupListeners(row) {
 
     if (qtyInput) {
         qtyInput.addEventListener('input', () => {
-            const newQty = Number(qtyInput.value) || 1;
-            const productId = row.dataset.productId;
-            const type = row.dataset.type;
-
-            if (productId) {
-                const diff = newQty - oldQty;
-                if (diff !== 0) {
-                    // تحديث المخزون حسب نوع الصف
-                    let change = 0;
-                    if (type === 'return') {
-                        change = diff;
-                    } else {
-                        change = -diff;
-                    }
-
-                    scheduleInventoryUpdate(productId, change);
-                    oldQty = newQty;
-                    row.dataset.oldQty = newQty.toString(); // حفظ القيمة الجديدة في dataset
-                }
-            }
-
+            // تعديل المخزون يتم في الـ backend عند حفظ التعديل (update-customer-transaction)
             updateTotal();
 
             // PORMET Fix: Use centralized auto-save
@@ -1327,7 +1301,7 @@ function setupListeners(row) {
         itemInput.addEventListener('change', async () => {
             const itemName = (itemInput.value || '').trim();
             if (!itemName) {
-                showSaveIndicator('✗ يرجى إدخال اسم الصنف', '#F44336');
+                showSaveIndicator('يرجى إدخال اسم الصنف', '#F44336');
                 return;
             }
 
@@ -1424,7 +1398,7 @@ function createRowFragment(data = {}) {
     const qtyVal = data.quantity || 1;
     const priceVal = data.price !== undefined ? data.price : '';
     const totalVal = (Number(qtyVal) * Number(priceVal)) || 0;
-    const dateVal = data.date || new Date().toISOString().split('T')[0];
+    const dateVal = data.date || getLocalDateString();
     const timeVal = data.time ? formatTimeTo12Hour(data.time) : getCurrentTime12Hour();
 
     row.innerHTML = `
@@ -1439,7 +1413,7 @@ function createRowFragment(data = {}) {
         <td>
             <div style="display: flex; gap: 10px; align-items: center; justify-content: center;">
                 <input type="checkbox" class="row-select" style="width: 30px; height: 30px; cursor: pointer; margin: 0;">
-                <button onclick="deleteRow(this)" class="btn-delete" style="margin: 0; padding: 5px; font-size: 16px;width: 40px; height: 40px;">🗑</button>
+                <button onclick="deleteRow(this)" class="btn-delete" style="margin: 0; padding: 5px; font-size: 16px;width: 40px; height: 40px;"><svg class="ui-icon only"><use href="#i-trash"></use></svg></button>
             </div>
         </td>
     `;
@@ -1466,7 +1440,7 @@ function createReturnRowFragment(data = {}) {
     const qtyVal = data.quantity || 1;
     const priceVal = data.price || 0;
     const totalVal = (Number(qtyVal) * Number(priceVal)) || 0;
-    const dateVal = data.date || new Date().toISOString().split('T')[0];
+    const dateVal = data.date || getLocalDateString();
     const timeVal = data.time ? formatTimeTo12Hour(data.time) : getCurrentTime12Hour();
 
     row.innerHTML = `
@@ -1488,7 +1462,7 @@ function createReturnRowFragment(data = {}) {
         <td>
             <div style="display: flex; gap: 8px; align-items: center; justify-content: center;">
                 <input type="checkbox" class="row-select" style="width: 20px; height: 20px; cursor: pointer; margin: 0;">
-                <button onclick="deleteRow(this)" class="btn-delete" style="margin: 0; padding: 5px; font-size: 16px;">🗑</button>
+                <button onclick="deleteRow(this)" class="btn-delete" style="margin: 0; padding: 5px; font-size: 16px;"><svg class="ui-icon only"><use href="#i-trash"></use></svg></button>
             </div>
         </td>
     `;
@@ -1524,13 +1498,17 @@ function addMultipleRows(rowsData = []) {
 }
 
 // PORMET Fix 6: Use document fragment for loading transactions
-ipcRenderer.on('customer-transactions-month-data', (event, { transactions, isRecent, dates }) => {
+ipcRenderer.on('customer-transactions-month-data', (event, { transactions, isRecent, dates, isToday }) => {
     const table = document.getElementById('customerTransactionTable');
     const tbody = table.querySelector('tbody') || table;
 
-    if (isRecent && dates && dates.length > 0) {
-        document.getElementById('currentMonthName').textContent = `آخر يومي عمل (${dates.join(' | ')})`;
-    } else if (event.isToday) {
+    if (isRecent) {
+        recentDates = Array.isArray(dates) ? dates.slice() : [];
+        if (dates && dates.length > 0) {
+            document.getElementById('currentMonthName').textContent = `آخر يومي عمل (${dates.join(' | ')})`;
+        }
+    } else if (isToday) {
+        recentDates = [];
         document.getElementById('currentMonthName').textContent = 'اليوم';
     }
 
@@ -1793,10 +1771,10 @@ function setupConnectionStatus() {
     ipcRenderer.on('connection-status', (event, { online }) => {
         if (connectionStatus) {
             if (online) {
-                connectionStatus.textContent = '🟢 متصل';
+                connectionStatus.textContent = 'متصل';
                 connectionStatus.className = 'connection-status online';
             } else {
-                connectionStatus.textContent = '🔴 غير متصل';
+                connectionStatus.textContent = 'غير متصل';
                 connectionStatus.className = 'connection-status offline';
             }
         }
@@ -1840,7 +1818,7 @@ function filterTransactions() {
     });
 
     if (term) {
-        showSaveIndicator(`🔍 تم العثور على النتائج`, '#2196F3');
+        showSaveIndicator(`تم العثور على النتائج`, '#2196F3');
     }
 }
 
@@ -1849,7 +1827,7 @@ function clearTransactionFilter() {
     if (input) {
         input.value = '';
         filterTransactions();
-        showSaveIndicator(`✓ تم استعادة كافة البيانات`, '#4CAF50');
+        showSaveIndicator(`تم استعادة كافة البيانات`, '#4CAF50');
     }
 }
 
@@ -1866,7 +1844,7 @@ function printSelectedReceipt() {
     const selectedRows = Array.from(rows).filter(row => row.querySelector('.row-select:checked'));
 
     if (selectedRows.length === 0) {
-        showNotification('⚠️ يرجى تحديد بعض العناصر أولاً', 'warning');
+        showNotification('يرجى تحديد بعض العناصر أولاً', 'warning');
         return;
     }
 
@@ -2031,8 +2009,8 @@ function printSelectedReceipt() {
             </style>
         </head>
         <body>
-            <div class="header">الجداوي فون</div>
-            <div class="customer-name">العميل: ${document.getElementById('customerName').textContent.replace('👤 ', '')}</div>
+            <div class="header">نظام نُمو</div>
+            <div class="customer-name">العميل: ${document.getElementById('customerName').textContent}</div>
             <div class="date-time">
                 <span>التاريخ: ${dateStr}</span>
                 <span>الوقت: ${timeStr}</span>
@@ -2049,7 +2027,7 @@ function printSelectedReceipt() {
             `).join('')}
             <div class="total-section">الإجمالي: ${totalPrice.toFixed(2)} جنيه</div>
             <div class="footer">
-                شكراً لزيارتكم 🙏<br>
+                شكراً لزيارتكم<br>
                 نتمنى لكم يوماً سعيداً
             </div>
             <script>
@@ -2071,36 +2049,21 @@ function printSelectedReceipt() {
 window.toggleSelectAllRows = toggleSelectAllRows;
 window.printSelectedReceipt = printSelectedReceipt;
 
-// دالة طباعة بيانات العميل والمحل
-function printCustomerInfoSticker() {
-    const customerName = document.getElementById('customerName').textContent.replace('👤 ', '').trim();
-    const shopName = document.getElementById('shopNameInput').value.trim();
-
-    // حفظ البيانات للمرة القادمة
-    localStorage.setItem('savedShopName', shopName);
-
-    if (typeof printCustomerSticker === 'function') {
-        printCustomerSticker(customerName, '', shopName);
-    } else {
-        console.error('printCustomerSticker function not found');
-    }
-}
-window.printCustomerInfoSticker = printCustomerInfoSticker;
 async function forceSyncThisCustomer() {
     const confirmed = await appConfirm('هل تريد إجبار مزامنة كافة بيانات هذا العميل مع السحابة الآن؟', 'مزامنة شاملة');
     if (!confirmed) return;
 
     try {
-        showSaveIndicator('⏳ جاري تحضير البيانات للمزامنة...', '#2196F3');
+        showSaveIndicator('جاري تحضير البيانات للمزامنة...', '#2196F3');
         const result = await ipcRenderer.invoke('force-sync-customer', customerId);
         if (result.success) {
-            showSaveIndicator('🚀 بدأت المزامنة الشاملة بنجاح - يرجى مراقبة شريط التحميل', '#4CAF50');
+            showSaveIndicator('بدأت المزامنة الشاملة بنجاح - يرجى مراقبة شريط التحميل', '#4CAF50');
         } else {
-            showSaveIndicator('❌ فشل تحضير البيانات: ' + result.error, '#F44336');
+            showSaveIndicator('فشل تحضير البيانات: ' + result.error, '#F44336');
         }
     } catch (err) {
         console.error('Force sync error:', err);
-        showSaveIndicator('❌ حدث خطأ أثناء طلب المزامنة', '#F44336');
+        showSaveIndicator('حدث خطأ أثناء طلب المزامنة', '#F44336');
     }
 }
 window.forceSyncThisCustomer = forceSyncThisCustomer;
@@ -2121,7 +2084,7 @@ ipcRenderer.on('sync-progress', (event, { progress, message }) => {
         `;
         indicator.style.backgroundColor = '#2196F3';
     } else {
-        indicator.textContent = "✅ " + message;
+        indicator.textContent = message;
         indicator.style.backgroundColor = '#4CAF50';
         setTimeout(() => {
             indicator.style.opacity = '0';
@@ -2130,11 +2093,3 @@ ipcRenderer.on('sync-progress', (event, { progress, message }) => {
     }
 });
 
-// تحميل البيانات المحفوظة عند فتح الصفحة
-document.addEventListener('DOMContentLoaded', () => {
-    const savedName = localStorage.getItem('savedShopName');
-    // إذا كان الاسم هو "احمد" (الافتراضي القديم)، لا تضعه واترك الحقل فارغاً للمستخدم
-    if (savedName && savedName !== 'احمد' && document.getElementById('shopNameInput')) {
-        document.getElementById('shopNameInput').value = savedName;
-    }
-});

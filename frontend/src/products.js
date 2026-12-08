@@ -4,22 +4,71 @@ const { ipcRenderer } = require('electron');
 let products = [];
 let editingProductId = null;
 let categories = [];
+let lowStockOnly = false;
+
+/* ===== أدوات مساعدة ===== */
+
+// أيقونة SVG من مكتبة الأيقونات الموجودة في products.html
+function icon(name, extraClass = '') {
+  return `<svg class="icon${extraClass ? ' ' + extraClass : ''}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  }[ch]));
+}
+
+// تأمين النص قبل وضعه داخل كود JavaScript في نافذة الطباعة
+function jsString(value) {
+  return String(value ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\r?\n/g, ' ');
+}
+
+function formatMoney(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '0.00';
+  return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatInt(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '0';
+  return Math.round(num).toLocaleString('en-US');
+}
+
+function productCountLabel(count) {
+  if (count === 1) return 'منتج واحد';
+  if (count === 2) return 'منتجان';
+  if (count >= 3 && count <= 10) return `${formatInt(count)} منتجات`;
+  return `${formatInt(count)} منتج`;
+}
+
+function lowStockMessage(count) {
+  if (count === 1) return 'منتج واحد وصل للحد الأدنى من المخزون';
+  if (count === 2) return 'منتجان وصلا للحد الأدنى من المخزون';
+  if (count >= 3 && count <= 10) return `${formatInt(count)} منتجات وصلت للحد الأدنى من المخزون`;
+  return `${formatInt(count)} منتج وصل للحد الأدنى من المخزون`;
+}
+
+function isLowStock(product) {
+  return (Number(product.quantity) || 0) <= (Number(product.min_quantity) || 0);
+}
 
 // تمييز الزر النشط في شريط التنقل
 function highlightActiveNavButton() {
-  // الحصول على اسم الصفحة الحالية
-  const currentPage = window.location.pathname.split('/').pop() || 'customers.html';
+  const currentPage = window.location.pathname.split('/').pop() || 'products.html';
 
-  // إزالة التمييز من جميع الأزرار
   const navButtons = document.querySelectorAll('nav button');
   navButtons.forEach(button => button.classList.remove('active'));
 
-  // إضافة التمييز للزر المناسب
   const activeButton = document.querySelector(`nav button[onclick*="${currentPage}"]`);
   if (activeButton) {
     activeButton.classList.add('active');
   }
-
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -33,7 +82,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadProducts(); // تأكد من تحميل المنتجات أولاً
   highlightActiveNavButton();
   setupEventListeners();
-  setupQRScanner(); // إعداد QR Scanner
   updateNotificationBadge(); // تحديث شارة التنبيهات
 
   // إعداد حالة الاتصال
@@ -41,43 +89,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // تحديث دوري للإشعارات كل 30 ثانية
   setInterval(updateNotificationBadge, 30000);
-
-  // إعداد الاقتراحات التلقائية للتصنيفات
-  const categoryInput = document.getElementById('category');
-  if (categoryInput) {
-    const categoryDatalist = document.createElement('datalist');
-    categoryDatalist.id = 'categorySuggestions';
-    document.body.appendChild(categoryDatalist);
-    categoryInput.setAttribute('list', 'categorySuggestions');
-
-    const updateCategorySuggestions = () => {
-      categoryDatalist.innerHTML = '';
-      const uniqueCategories = [...new Set(categories)]; // إزالة التكرارات
-      uniqueCategories.forEach(category => {
-        const option = document.createElement('option');
-        option.value = category;
-        categoryDatalist.appendChild(option);
-      });
-    };
-
-    updateCategorySuggestions();
-
-    // تحديث تلقائي باستخدام setInterval (نسخة احتياطية)
-    let lastCategories = JSON.stringify(categories);
-    setInterval(() => {
-      if (lastCategories !== JSON.stringify(categories)) {
-        updateCategorySuggestions();
-        lastCategories = JSON.stringify(categories);
-      }
-    }, 1000);
-
-    // خيار أفضل: استخدام MutationObserver لو كانت العناصر ديناميكية
-    // const observer = new MutationObserver(updateCategorySuggestions);
-    // observer.observe(categoryDatalist, { childList: true });
-  }
 });
-
-
 
 function setupEventListeners() {
   const form = document.getElementById('productForm');
@@ -88,7 +100,6 @@ function setupEventListeners() {
   // إعداد Auto-fill لحقل السيريال نمبر
   const serialInput = document.getElementById('serialNumber');
   if (serialInput) {
-    // عند إدخال سيريال نمبر والضغط Enter أو عند فقدان التركيز
     serialInput.addEventListener('blur', async () => {
       const serialNumber = serialInput.value.trim();
       if (serialNumber) {
@@ -96,14 +107,12 @@ function setupEventListeners() {
       }
     });
 
-    // عند الضغط Enter في حقل السيريال
     serialInput.addEventListener('keydown', async (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         const serialNumber = serialInput.value.trim();
         if (serialNumber) {
           await autoFillProductFromSerial(serialNumber);
-          // Focus على حقل الاسم بعد ملء البيانات
           const nameInput = document.getElementById('productName');
           if (nameInput) {
             nameInput.focus();
@@ -112,40 +121,49 @@ function setupEventListeners() {
       }
     });
   }
+
+  const editForm = document.getElementById('editProductForm');
+  if (editForm) {
+    editForm.addEventListener('submit', handleEditProductSubmit);
+  }
+}
+
+// ترتيب المنتجات: الأقل من الحد الأدنى أولاً ثم حسب الاسم
+function sortProducts() {
+  products.sort((a, b) => {
+    const aIsLowStock = isLowStock(a);
+    const bIsLowStock = isLowStock(b);
+
+    if (aIsLowStock && !bIsLowStock) return -1;
+    if (!aIsLowStock && bIsLowStock) return 1;
+
+    if (aIsLowStock && bIsLowStock) {
+      return (Number(a.quantity) || 0) - (Number(b.quantity) || 0);
+    }
+
+    return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+  });
 }
 
 // ✅ تحميل كل المنتجات
 async function loadProducts() {
   try {
     const response = await ipcRenderer.invoke('get-products');
-    products = response.products;
+    products = Array.isArray(response.products) ? response.products : [];
 
-    // ✅ ترتيب المنتجات: Low Stock أولاً (المنتجات التي قاربت أن تنتهي)
-    products.sort((a, b) => {
-      const aIsLowStock = a.quantity <= a.min_quantity;
-      const bIsLowStock = b.quantity <= b.min_quantity;
-
-      // إذا كان واحد Low Stock والآخر لا، Low Stock يأتي أولاً
-      if (aIsLowStock && !bIsLowStock) return -1;
-      if (!aIsLowStock && bIsLowStock) return 1;
-
-      // إذا كانا كلاهما Low Stock أو كلاهما لا، قارن الكمية
-      if (aIsLowStock && bIsLowStock) {
-        return a.quantity - b.quantity; // الأقل كمية أولاً
-      }
-
-      // إذا كانا كلاهما غير Low Stock، ترتيب عادي حسب الاسم
-      return a.name.localeCompare(b.name);
-    });
+    sortProducts();
 
     // استخراج الفئات الفريدة
     categories = [...new Set(products.map(p => p.category).filter(Boolean))];
     populateCategoryFilter();
+    populateCategorySuggestions();
 
+    updateSummary();
     renderProductsTable();
     checkLowStock();
   } catch (error) {
     console.error('Error loading products:', error);
+    showNotification('تعذر تحميل المنتجات', 'error');
   }
 }
 
@@ -154,18 +172,38 @@ async function loadProductById(id) {
   try {
     const product = await ipcRenderer.invoke('get-product-by-id', parseInt(id));
     if (product) {
-      document.getElementById('serialNumber').value = product.serial_number;
-      document.getElementById('productName').value = product.name;
-      document.getElementById('price').value = product.price;
-      document.getElementById('wholesalePrice').value = product.wholesale_price;
-      document.getElementById('quantity').value = product.quantity;
-      document.getElementById('minQuantity').value = product.min_quantity;
-      document.getElementById('category').value = product.category;
+      document.getElementById('serialNumber').value = product.serial_number || '';
+      document.getElementById('productName').value = product.name || '';
+      document.getElementById('price').value = product.price ?? '';
+      document.getElementById('wholesalePrice').value = product.wholesale_price ?? '';
+      document.getElementById('purchasePrice').value = product.purchase_price ?? '';
+      document.getElementById('quantity').value = product.quantity ?? '';
+      document.getElementById('minQuantity').value = product.min_quantity ?? '';
+      document.getElementById('category').value = product.category || '';
       editingProductId = product.id;
+      setFormMode('edit');
     }
   } catch (err) {
     console.error('Error loading product by id:', err);
   }
+}
+
+function setFormMode(mode) {
+  const btn = document.getElementById('productSubmitBtn');
+  if (!btn) return;
+
+  if (mode === 'edit') {
+    btn.innerHTML = `${icon('save')} حفظ التعديلات`;
+  } else {
+    btn.innerHTML = `${icon('plus')} إضافة المنتج`;
+  }
+}
+
+function resetProductForm() {
+  const form = document.getElementById('productForm');
+  if (form) form.reset();
+  editingProductId = null;
+  setFormMode('add');
 }
 
 // ✅ تحديث فلتر الفئات
@@ -173,61 +211,222 @@ function populateCategoryFilter() {
   const categoryFilter = document.getElementById('categoryFilter');
   if (!categoryFilter) return;
 
+  const currentValue = categoryFilter.value;
   categoryFilter.innerHTML = '<option value="">جميع الفئات</option>';
 
-  categories.forEach(category => {
+  [...categories].sort((a, b) => String(a).localeCompare(String(b), 'ar')).forEach(category => {
     const option = document.createElement('option');
     option.value = category;
     option.textContent = category;
     categoryFilter.appendChild(option);
   });
+
+  categoryFilter.value = categories.includes(currentValue) ? currentValue : '';
+}
+
+// ✅ اقتراحات الفئات داخل نموذج الإضافة
+function populateCategorySuggestions() {
+  const datalist = document.getElementById('categorySuggestions');
+  if (!datalist) return;
+
+  datalist.innerHTML = '';
+  [...new Set(categories)].forEach(category => {
+    const option = document.createElement('option');
+    option.value = category;
+    datalist.appendChild(option);
+  });
+}
+
+// ✅ تحديث بطاقات الملخص
+function updateSummary() {
+  const totalProducts = products.length;
+  const totalUnits = products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+  const stockValue = products.reduce((sum, p) => {
+    const unitPrice = Number(p.purchase_price) || Number(p.price) || 0;
+    return sum + (unitPrice * (Number(p.quantity) || 0));
+  }, 0);
+  const lowStockCount = products.filter(isLowStock).length;
+
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+
+  setText('statTotalProducts', formatInt(totalProducts));
+  setText('statTotalUnits', formatInt(totalUnits));
+  setText('statLowStock', formatInt(lowStockCount));
+
+  const valueEl = document.getElementById('statStockValue');
+  if (valueEl) {
+    valueEl.innerHTML = `${formatMoney(stockValue)} <small>ج.م</small>`;
+  }
 }
 
 // ✅ رسم جدول المنتجات
 function renderProductsTable() {
+  applyFilters();
+}
+
+// ✅ تطبيق البحث + الفئة + فلتر المخزون المنخفض معاً
+function applyFilters() {
+  const searchInput = document.getElementById('searchProducts');
+  const categoryFilter = document.getElementById('categoryFilter');
+  const term = (searchInput?.value || '').trim().toLowerCase();
+  const category = categoryFilter?.value || '';
+
+  const filtered = products.filter(product => {
+    const name = String(product.name || '').toLowerCase();
+    const serial = String(product.serial_number || '').toLowerCase();
+
+    if (term && !name.includes(term) && !serial.includes(term)) return false;
+    if (category && String(product.category || '') !== category) return false;
+    if (lowStockOnly && !isLowStock(product)) return false;
+
+    return true;
+  });
+
+  renderProductRows(filtered);
+  updateResultsCount(filtered.length);
+}
+
+// ✅ بحث بالاسم أو السيريال
+function searchProducts() {
+  applyFilters();
+}
+
+// ✅ فلترة حسب الفئة
+function filterProducts() {
+  applyFilters();
+}
+
+// ✅ تفعيل/إلغاء عرض المنتجات المنخفضة فقط
+function toggleLowStockFilter() {
+  lowStockOnly = !lowStockOnly;
+  updateLowStockToggle();
+  applyFilters();
+}
+
+function showOnlyLowStock() {
+  if (!lowStockOnly) {
+    lowStockOnly = true;
+    updateLowStockToggle();
+    applyFilters();
+  }
+
+  const table = document.querySelector('.products-table-wrap');
+  if (table && typeof table.scrollIntoView === 'function') {
+    table.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function updateLowStockToggle() {
+  const toggle = document.getElementById('lowStockToggle');
+  if (!toggle) return;
+
+  toggle.classList.toggle('active', lowStockOnly);
+  toggle.setAttribute('aria-pressed', lowStockOnly ? 'true' : 'false');
+}
+
+function updateResultsCount(count) {
+  const counter = document.getElementById('productsCount');
+  if (counter) counter.textContent = productCountLabel(count);
+}
+
+// ✅ عرض صفوف المنتجات
+function renderProductRows(list) {
   const table = document.getElementById('productsTable');
   if (!table) return;
 
-  table.innerHTML = '';
-
-  products.forEach(product => {
-    const row = document.createElement('tr');
-    row.className = product.quantity <= product.min_quantity ? 'low-stock' : '';
-
-    row.innerHTML = `
-      <td>${product.serial_number}</td>
-      <td>${product.name}</td>
-      <td>${product.price.toFixed(2)}</td>
-      <td>${product.wholesale_price.toFixed(2)}</td>
-      <td>${product.purchase_price ? product.purchase_price.toFixed(2) : '-'}</td> <!-- ✅ هنا -->
-
-      <td class="${product.quantity <= product.min_quantity ? 'text-danger' : ''}">
-        ${product.quantity}
-      </td>
-      <td>${product.category}</td>
-      <td>
-        <button onclick="printBarcodeStickerUI(${product.id})" title="باركود">🖨️</button>
-        <button onclick="editProduct(${product.id})" title="تعديل">✏️</button>
-        <button onclick="deleteProduct(${product.id}, '${product.name.replace(/'/g, "\\'")}')" class="danger" title="حذف">🗑️</button>
-        <button onclick="openMoreOptions(${product.id})" class="btn-small">مزيد ▾</button>
-      </td>
+  if (!list.length) {
+    table.innerHTML = `
+      <tr>
+        <td colspan="7">
+          <div class="empty-state">
+            <span class="empty-icon">${icon('box')}</span>
+            <h3>لا توجد منتجات مطابقة</h3>
+            <p>جرّب تغيير كلمة البحث أو الفئة المحددة.</p>
+          </div>
+        </td>
+      </tr>
     `;
+    return;
+  }
 
-    table.appendChild(row);
-  });
+  table.innerHTML = list.map(product => {
+    const id = Number(product.id);
+    const name = escapeHtml(product.name || 'منتج بدون اسم');
+    const serial = escapeHtml(product.serial_number || '—');
+    const category = String(product.category || '').trim();
+
+    const quantity = Number(product.quantity) || 0;
+    const minQuantity = Number(product.min_quantity) || 0;
+    const stockClass = quantity <= 0 ? 'stock-out' : (quantity <= minQuantity ? 'stock-low' : 'stock-ok');
+
+    const purchasePrice = Number(product.purchase_price) > 0
+      ? `<td class="price-cell muted-price">${formatMoney(product.purchase_price)}<span class="cur">ج.م</span></td>`
+      : '<td class="price-cell muted-price">—</td>';
+
+    return `
+      <tr class="${quantity <= minQuantity ? 'low-stock' : ''}">
+        <td>
+          <span class="product-name" title="${name}">${name}</span>
+          <span class="product-serial">${icon('barcode')} ${serial}</span>
+        </td>
+        <td class="price-cell">${formatMoney(product.price)}<span class="cur">ج.م</span></td>
+        <td class="price-cell">${formatMoney(product.wholesale_price)}<span class="cur">ج.م</span></td>
+        ${purchasePrice}
+        <td><span class="stock-badge ${stockClass}">${formatInt(quantity)}</span></td>
+        <td>${category ? `<span class="category-chip" title="${escapeHtml(category)}">${escapeHtml(category)}</span>` : '<span class="category-chip empty">بدون فئة</span>'}</td>
+        <td>
+          <div class="row-actions">
+            <button type="button" class="icon-btn" onclick="printBarcodeStickerUI(${id})" title="طباعة باركود" aria-label="طباعة باركود">
+              ${icon('printer')}
+            </button>
+            <button type="button" class="icon-btn" onclick="editProduct(${id})" title="تعديل" aria-label="تعديل">
+              ${icon('pencil')}
+            </button>
+            <button type="button" class="icon-btn danger" onclick="deleteProduct(${id})" title="حذف" aria-label="حذف">
+              ${icon('trash')}
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ✅ عرض المنتجات المفلترة (متوافق مع الاستدعاءات القديمة)
+function renderFilteredProducts(filteredProducts) {
+  renderProductRows(filteredProducts);
+  updateResultsCount(filteredProducts.length);
 }
 
 // ✅ عرض تحذير لو في مخزون قليل
 function checkLowStock() {
-  const lowStockProducts = products.filter(p => p.quantity <= p.min_quantity);
+  const lowStockProducts = products.filter(isLowStock);
   const alert = document.getElementById('lowStockAlert');
+  const alertText = document.getElementById('lowStockAlertText');
+  const badgeCount = document.getElementById('lowStockCount');
+
+  if (alertText) {
+    alertText.textContent = lowStockMessage(lowStockProducts.length);
+  }
 
   if (alert) {
+    alert.classList.toggle('hidden', lowStockProducts.length === 0);
+  }
+
+  if (badgeCount) {
+    badgeCount.textContent = formatInt(lowStockProducts.length);
+  }
+
+  const notificationBadge = document.getElementById('notificationBadge');
+  if (notificationBadge) {
     if (lowStockProducts.length > 0) {
-      alert.classList.remove('hidden');
-      alert.textContent = `⚠️ هناك ${lowStockProducts.length} منتج وصل للحد الأدنى من المخزون`;
+      notificationBadge.textContent = lowStockProducts.length;
+      notificationBadge.style.display = 'inline-block';
     } else {
-      alert.classList.add('hidden');
+      notificationBadge.style.display = 'none';
     }
   }
 }
@@ -245,47 +444,59 @@ async function handleProductSubmit(e) {
     }
   }
 
+  const name = document.getElementById('productName').value.trim();
+  const price = parseFloat(document.getElementById('price').value);
+  const wholesalePrice = parseFloat(document.getElementById('wholesalePrice').value);
+  const purchasePrice = parseFloat(document.getElementById('purchasePrice').value);
+  const quantity = parseInt(document.getElementById('quantity').value, 10);
+  const minQuantity = parseInt(document.getElementById('minQuantity').value, 10);
+
+  if (!name || [price, wholesalePrice, purchasePrice, quantity, minQuantity].some(v => Number.isNaN(v))) {
+    showNotification('يرجى إكمال جميع الحقول المطلوبة بأرقام صحيحة', 'error');
+    return;
+  }
+
   const product = {
     serial_number: serialNumber,
-    name: document.getElementById('productName').value,
-    price: parseFloat(document.getElementById('price').value),
-    wholesale_price: parseFloat(document.getElementById('wholesalePrice').value),
-    purchase_price: parseFloat(document.getElementById('purchasePrice').value), // ✅ الجديد
-    quantity: parseInt(document.getElementById('quantity').value),
-    min_quantity: parseInt(document.getElementById('minQuantity').value),
-    category: document.getElementById('category').value
+    name,
+    price,
+    wholesale_price: wholesalePrice,
+    purchase_price: purchasePrice,
+    quantity,
+    min_quantity: minQuantity,
+    category: document.getElementById('category').value.trim()
   };
 
   try {
+    let saved = false;
+
     if (editingProductId) {
       product.id = editingProductId;
       const result = await ipcRenderer.invoke('update-product', product);
-      if (result.success) {
-        showNotification("✅ تم تحديث المنتج بنجاح", "success");
-        editingProductId = null;
-
-        // تحديث المنتج في القائمة مباشرة بدلاً من إعادة التحميل الكامل
-        const index = products.findIndex(p => p.id === product.id);
-        if (index !== -1) {
-          products[index] = { ...products[index], ...product };
-          renderProductsTable();
-        }
+      saved = Boolean(result && result.success);
+      if (saved) {
+        showNotification('تم تحديث المنتج بنجاح', 'success');
+      } else {
+        showNotification('فشل في تحديث المنتج', 'error');
       }
     } else {
       const result = await ipcRenderer.invoke('add-product', product);
-      if (result.success) {
-        showNotification("✅ تم إضافة المنتج بنجاح", "success");
-        // إضافة المنتج الجديد إلى القائمة مباشرة
-        product.id = result.id;
-        products.push(product);
-        renderProductsTable();
+      saved = Boolean(result && result.success);
+      if (saved) {
+        showNotification('تم إضافة المنتج بنجاح', 'success');
+      } else {
+        showNotification('فشل في إضافة المنتج', 'error');
       }
     }
 
-    document.getElementById('productForm').reset();
-    checkLowStock();
+    if (saved) {
+      document.getElementById('productForm').reset();
+      editingProductId = null;
+      setFormMode('add');
+      await loadProducts();
+    }
   } catch (err) {
-    showNotification('❌ خطأ: ' + err.error, "error");
+    showNotification('خطأ: ' + (err.error || err.message || 'تعذر حفظ المنتج'), 'error');
   }
 }
 
@@ -294,26 +505,24 @@ function editProduct(id) {
   const product = products.find(p => p.id === id);
   if (product) {
     document.getElementById('editProductId').value = product.id;
-    document.getElementById('editSerialNumber').value = product.serial_number;
-    document.getElementById('editProductName').value = product.name;
-    document.getElementById('editPrice').value = product.price;
-    document.getElementById('editWholesalePrice').value = product.wholesale_price;
-    document.getElementById('editPurchasePrice').value = product.purchase_price;
-    document.getElementById('editQuantity').value = product.quantity;
-    document.getElementById('editMinQuantity').value = product.min_quantity;
+    document.getElementById('editSerialNumber').value = product.serial_number || '';
+    document.getElementById('editProductName').value = product.name || '';
+    document.getElementById('editPrice').value = product.price ?? '';
+    document.getElementById('editWholesalePrice').value = product.wholesale_price ?? '';
+    document.getElementById('editPurchasePrice').value = product.purchase_price ?? '';
+    document.getElementById('editQuantity').value = product.quantity ?? '';
+    document.getElementById('editMinQuantity').value = product.min_quantity ?? '';
     document.getElementById('editCategory').value = product.category || '';
 
-    // إظهار النافذة
     document.getElementById('editModal').classList.remove('hidden');
   }
 }
-
 
 function closeEditModal() {
   document.getElementById('editModal').classList.add('hidden');
 }
 
-document.getElementById('editProductForm').addEventListener('submit', async (e) => {
+async function handleEditProductSubmit(e) {
   e.preventDefault();
 
   let serialNumber = document.getElementById('editSerialNumber').value.trim();
@@ -326,36 +535,44 @@ document.getElementById('editProductForm').addEventListener('submit', async (e) 
   }
 
   const product = {
-    id: parseInt(document.getElementById('editProductId').value),
+    id: parseInt(document.getElementById('editProductId').value, 10),
     serial_number: serialNumber,
-    name: document.getElementById('editProductName').value,
+    name: document.getElementById('editProductName').value.trim(),
     price: parseFloat(document.getElementById('editPrice').value),
     wholesale_price: parseFloat(document.getElementById('editWholesalePrice').value),
     purchase_price: parseFloat(document.getElementById('editPurchasePrice').value),
-    quantity: parseInt(document.getElementById('editQuantity').value),
-    min_quantity: parseInt(document.getElementById('editMinQuantity').value),
-    category: document.getElementById('editCategory').value
+    quantity: parseInt(document.getElementById('editQuantity').value, 10),
+    min_quantity: parseInt(document.getElementById('editMinQuantity').value, 10),
+    category: document.getElementById('editCategory').value.trim()
   };
+
+  if (!product.name || [product.price, product.wholesale_price, product.purchase_price, product.quantity, product.min_quantity].some(v => Number.isNaN(v))) {
+    showNotification('يرجى إكمال جميع الحقول بأرقام صحيحة', 'error');
+    return;
+  }
 
   try {
     const result = await ipcRenderer.invoke('update-product', product);
     if (result.success) {
       closeEditModal();
-      loadProducts();
-      showNotification("✅ تم تحديث المنتج بنجاح");
+      await loadProducts();
+      showNotification('تم تحديث المنتج بنجاح', 'success');
     } else {
-      showNotification("❌ فشل في تحديث المنتج");
+      showNotification('فشل في تحديث المنتج', 'error');
     }
   } catch (err) {
-    showNotification("❌ خطأ: " + err.message);
+    showNotification('خطأ: ' + (err.message || 'تعذر تحديث المنتج'), 'error');
   }
-});
-
+}
 
 // ✅ حذف منتج بكلمة سر واسم المنتج
-async function deleteProduct(id, name) {
+async function deleteProduct(id) {
+  const product = products.find(p => p.id === id);
+  if (!product) return;
+
+  const name = product.name || '';
   const result = await appSecureDelete(
-    `أنت على وشك حذف المنتج <strong>"${name}"</strong>.<br>الرجاء إدخال اسم المنتج وكلمة مرور الأدمن للتأكيد:`,
+    `أنت على وشك حذف المنتج <strong>"${escapeHtml(name)}"</strong>.<br>الرجاء إدخال اسم المنتج وكلمة مرور الأدمن للتأكيد:`,
     'تأمين حذف المنتج',
     { extra: 'اسم المنتج', password: 'كلمة مرور الأدمن' }
   );
@@ -363,76 +580,21 @@ async function deleteProduct(id, name) {
   if (!result) return;
 
   if (result.extra !== name) {
-    showNotification("❌ اسم المنتج غير متطابق", "error");
+    showNotification('اسم المنتج غير متطابق', 'error');
     return;
   }
 
   try {
     const deleteResult = await ipcRenderer.invoke('secure-delete-product', { id, password: result.password });
     if (deleteResult.success) {
-      showNotification("✅ تم حذف المنتج بنجاح", "success");
-      loadProducts();
+      showNotification('تم حذف المنتج بنجاح', 'success');
+      await loadProducts();
     } else {
-      showNotification("❌ فشل: " + deleteResult.error, "error");
+      showNotification('فشل: ' + deleteResult.error, 'error');
     }
   } catch (error) {
-    showNotification("❌ خطأ: " + error.message, "error");
+    showNotification('خطأ: ' + error.message, 'error');
   }
-}
-
-
-// ✅ بحث بالاسم أو السيريال
-function searchProducts() {
-  const searchTerm = document.getElementById('searchProducts').value.toLowerCase();
-  const filteredProducts = products.filter(product =>
-    product.name.toLowerCase().includes(searchTerm) ||
-    product.serial_number.toLowerCase().includes(searchTerm)
-  );
-  renderFilteredProducts(filteredProducts);
-}
-
-// ✅ فلترة حسب الفئة
-function filterProducts() {
-  const category = document.getElementById('categoryFilter').value;
-
-  const filteredProducts = products.filter(product =>
-    category === '' || product.category === category
-  );
-
-  renderFilteredProducts(filteredProducts);
-}
-
-// ✅ عرض المنتجات المفلترة
-function renderFilteredProducts(filteredProducts) {
-  const table = document.getElementById('productsTable');
-  if (!table) return;
-
-  table.innerHTML = '';
-
-  filteredProducts.forEach(product => {
-    const row = document.createElement('tr');
-    row.className = product.quantity <= product.min_quantity ? 'low-stock' : '';
-
-    row.innerHTML = `
-      <td>${product.serial_number}</td>
-      <td>${product.name}</td>
-      <td>${product.price.toFixed(2)}</td>
-      <td>${product.wholesale_price.toFixed(2)}</td>
-      <td>${product.purchase_price ? product.purchase_price.toFixed(2) : '-'}</td> <!-- ✅ -->
-      <td class="${product.quantity <= product.min_quantity ? 'text-danger' : ''}">
-        ${product.quantity}
-      </td>
-      <td>${product.category}</td>
-      <td>
-        <button onclick="printBarcodeStickerUI(${product.id})" title="باركود">🖨️</button>
-        <button onclick="editProduct(${product.id})" title="تعديل">✏️</button>
-        <button onclick="deleteProduct(${product.id})" class="danger" title="حذف">🗑️</button>
-        <button onclick="openMoreOptions(${product.id})" class="btn-small">مزيد ▾</button>
-      </td>
-    `;
-
-    table.appendChild(row);
-  });
 }
 
 // ✅ تحميل صفحة جديدة
@@ -440,175 +602,27 @@ function loadPage(page) {
   ipcRenderer.send('load-page', page);
 }
 
-// ✅ عرض QR Code للمنتج
-async function showQRCode(productId) {
-  const product = products.find(p => p.id == productId);
-  if (!product) return;
-
-  // إغلاق أي مودال قديم
-  closeQRModal();
-
-  // إنشاء modal لعرض QR Code
-  const modal = document.createElement('div');
-  modal.className = 'modal';
-  modal.id = 'qrModal';
-  modal.innerHTML = `
-    <div class="modal-content" style="max-width: 400px;">
-      <span class="close-btn" onclick="closeQRModal()" style="float: left; cursor: pointer; font-size: 24px;">&times;</span>
-      <h2>QR Code - ${product.name}</h2>
-      <div style="text-align: center; padding: 20px;">
-        <div id="qrcode" style="display: inline-block; margin: 20px 0; background: white; padding: 10px; border-radius: 5px;"></div>
-        <p style="margin-top: 15px; font-weight: bold;">السيريال: ${product.serial_number}</p>
-        <p>${product.name}</p>
-      </div>
-      <div class="modal-actions">
-        <button onclick="printQRSticker(${productId})">🖨️ طباعة استيكر</button>
-        <button onclick="closeQRModal()">إغلاق</button>
-      </div>
-    </div>
-  `;
-
-  document.body.appendChild(modal);
-
-  const qrDiv = document.getElementById('qrcode');
-
-  // محاولة استخدام المكتبة أولاً
-  if (typeof QRCode !== 'undefined') {
-    new QRCode(qrDiv, {
-      text: product.serial_number,
-      width: 200,
-      height: 200,
-      colorDark: "#000000",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.H
-    });
-  } else {
-    // fallback لـ API لو المكتبة ما حملتش
-    const qrImage = document.createElement('img');
-    qrImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(product.serial_number)}`;
-    qrImage.style.maxWidth = '100%';
-    qrDiv.appendChild(qrImage);
-  }
-}
-
-function closeQRModal() {
-  const modal = document.getElementById('qrModal');
-  if (modal) {
-    modal.remove();
-  }
-}
-
-// ✅ طباعة QR Code كاستيكر
-function printQRSticker(productId) {
-  const product = products.find(p => p.id == productId);
-  if (!product) return;
-
-  const printWindow = window.open('', '_blank');
-
-  printWindow.document.write(`
-    <!DOCTYPE html>
-    <html dir="rtl" lang="ar">
-    <head>
-      <meta charset="UTF-8">
-      <title>استيكر - ${product.name}</title>
-      <style>
-        @media print {
-          @page {
-            size: 38mm 25mm;
-            margin: 0;
-          }
-          body { margin: 0; padding: 0; }
-        }
-        body {
-          font-family: 'Arial', sans-serif;
-          text-align: center;
-          padding: 1mm;
-          margin: 0;
-          width: 38mm;
-          height: 25mm;
-          display: flex;
-          flex-direction: column;
-          justify-content: center;
-          align-items: center;
-          box-sizing: border-box;
-          overflow: hidden;
-        }
-        #qrcode {
-          margin-bottom: 1mm;
-        }
-        #qrcode img {
-          width: 18mm;
-          height: 18mm;
-        }
-        .product-name {
-          font-size: 12px;
-          font-weight: bold;
-          margin: 0;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          width: 100%;
-          text-align: center;
-        }
-        .serial {
-          font-size: 11px;
-          font-weight: bold;
-          color: #000;
-          margin-top: 0.5mm;
-          text-align: center;
-        }
-      </style>
-    </head>
-    <body>
-      <div id="qrcode"></div>
-      <div class="product-name">${product.name}</div>
-      <div class="serial">${product.serial_number}</div>
-      <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-      <script>
-        window.onload = function() {
-          if (typeof QRCode !== 'undefined') {
-            new QRCode(document.getElementById("qrcode"), {
-              text: "${product.serial_number}",
-              width: 70,
-              height: 70
-            });
-            setTimeout(() => {
-              window.print();
-              window.close();
-            }, 500);
-          } else {
-            // Fallback to API if library fails in print window
-            const img = document.createElement('img');
-            img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent("${product.serial_number}");
-            document.getElementById("qrcode").appendChild(img);
-            img.onload = function() {
-              setTimeout(() => {
-                window.print();
-                window.close();
-              }, 500);
-            };
-          }
-        };
-      </script>
-    </body>
-    </html>
-  `);
-
-  printWindow.document.close();
-}
-// إضافة هذه الدالة إلى كل من products.js و customers.js
+// إشعار عام بأيقونة حسب النوع
 function showNotification(message, type = "info") {
-  // إنصراف إذا لم يكن هناك عنصر للإشعارات
-  if (!document.getElementById('globalNotification')) return;
-
   const notification = document.getElementById('globalNotification');
-  notification.textContent = message;
-  notification.className = `alert ${type}`;
-  notification.style.display = 'block';
+  if (!notification) return;
 
-  setTimeout(() => {
+  const iconName = {
+    success: 'check',
+    error: 'alert-circle',
+    warning: 'alert',
+    info: 'info'
+  }[type] || 'info';
+
+  notification.className = `alert app-toast ${type}`;
+  notification.innerHTML = `<span class="toast-icon">${icon(iconName)}</span><span class="toast-text"></span>`;
+  notification.querySelector('.toast-text').textContent = String(message ?? '');
+  notification.style.display = 'flex';
+
+  clearTimeout(showNotification._timer);
+  showNotification._timer = setTimeout(() => {
     notification.style.display = 'none';
-  }, 3000);
+  }, 3200);
 }
 
 // ✅ طباعة باركود كاستيكر
@@ -623,112 +637,12 @@ function printBarcodeStickerUI(productId) {
   }
 }
 
-// ✅ طباعة استيكر مدمج
-function printCombinedStickerUI(productId) {
-  const product = products.find(p => p.id == productId);
-  if (!product) return;
-
-  if (typeof printCombinedSticker === 'function') {
-    printCombinedSticker(product);
-  } else {
-    console.error('printCombinedSticker function not found');
-  }
-}
-
-// ========== QR Scanner Functions ==========
-
-// إعداد QR Scanner
-function setupQRScanner() {
-  const qrInput = document.getElementById('qrScannerInput');
-  if (!qrInput) return;
-
-  // جعل الـ Input دائماً في حالة focus
-  qrInput.focus();
-
-  // إعادة Focus عند النقر في أي مكان في الصفحة (ما عدا input آخر)
-  document.addEventListener('click', (e) => {
-    // إذا لم يكن النقر على input آخر أو modal
-    if (!e.target.closest('input') && !e.target.closest('.modal') && !e.target.closest('button')) {
-      setTimeout(() => qrInput.focus(), 100);
-    }
-  });
-
-  // معالجة Enter (Scan)
-  qrInput.addEventListener('keydown', async (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const serialNumber = qrInput.value.trim();
-
-      if (!serialNumber) {
-        showNotification('❌ يرجى إدخال رقم سيريال', 'error');
-        return;
-      }
-
-      await handleQRScan(serialNumber);
-
-      // مسح الـ Input بعد Scan
-      qrInput.value = '';
-      qrInput.focus();
-    }
-  });
-
-  // إعادة Focus تلقائياً بعد كل تغيير
-  qrInput.addEventListener('blur', () => {
-    setTimeout(() => {
-      // إذا لم يكن focus على input آخر في النموذج
-      if (document.activeElement.tagName !== 'INPUT' || document.activeElement.id === 'qrScannerInput') {
-        qrInput.focus();
-      }
-    }, 100);
-  });
-}
-
-// معالجة QR Scan - تحويل الكود إلى بيانات المنتج
-async function handleQRScan(serialNumber) {
-  try {
-    // البحث عن المنتج بالرقم التسلسلي
-    const product = await ipcRenderer.invoke('get-product-by-serial', serialNumber);
-
-    if (product) {
-      // المنتج موجود - ملء الحقول تلقائياً في النموذج
-      fillProductForm(product);
-      showNotification(`✅ تم تحميل بيانات المنتج: ${product.name}`, 'success');
-
-      // Focus على حقل الكمية لإضافة الكمية الجديدة
-      const quantityInput = document.getElementById('quantity');
-      if (quantityInput) {
-        quantityInput.focus();
-        quantityInput.select();
-      }
-    } else {
-      // المنتج غير موجود - ملء حقل السيريال فقط
-      const serialInput = document.getElementById('serialNumber');
-      if (serialInput) {
-        serialInput.value = serialNumber;
-        serialInput.focus();
-        showNotification(`⚠️ المنتج غير موجود - يرجى إضافة بيانات المنتج`, 'warning');
-
-        // Focus على حقل اسم المنتج
-        const nameInput = document.getElementById('productName');
-        if (nameInput) {
-          setTimeout(() => nameInput.focus(), 200);
-        }
-      }
-    }
-  } catch (error) {
-    console.error('Error handling QR scan:', error);
-    showNotification('❌ خطأ في معالجة QR Code: ' + error.message, 'error');
-  }
-}
-
-// Auto-fill بيانات المنتج من السيريال نمبر (عند الكتابة في حقل السيريال)
+// Auto-fill بيانات المنتج من السيريال نمبر
 async function autoFillProductFromSerial(serialNumber) {
   try {
-    // البحث عن المنتج بالرقم التسلسلي
     const product = await ipcRenderer.invoke('get-product-by-serial', serialNumber);
 
     if (product) {
-      // المنتج موجود - ملء الحقول تلقائياً (بدون تغيير السيريال)
       const nameInput = document.getElementById('productName');
       const priceInput = document.getElementById('price');
       const wholesalePriceInput = document.getElementById('wholesalePrice');
@@ -745,13 +659,12 @@ async function autoFillProductFromSerial(serialNumber) {
       if (minQuantityInput) minQuantityInput.value = product.min_quantity || 1;
       if (categoryInput) categoryInput.value = product.category || '';
 
-      // إزالة حالة التعديل (إن وجدت)
       editingProductId = null;
+      setFormMode('add');
 
-      // إظهار إشعار بصري خفيف
       const nameField = document.getElementById('productName');
       if (nameField) {
-        nameField.style.backgroundColor = '#d4edda';
+        nameField.style.backgroundColor = '#dcfce7';
         setTimeout(() => {
           nameField.style.backgroundColor = '';
         }, 1000);
@@ -784,17 +697,17 @@ function fillProductForm(product) {
   if (minQuantityInput) minQuantityInput.value = product.min_quantity || 1;
   if (categoryInput) categoryInput.value = product.category || '';
 
-  // إزالة حالة التعديل (إن وجدت)
   editingProductId = null;
+  setFormMode('add');
 }
 
-// ✅ وظيفة تحديث شارة التنبيهات (الجرس الاحمر)
+// ✅ وظيفة تحديث شارة التنبيهات
 async function updateNotificationBadge() {
   try {
     const lowStockProducts = await ipcRenderer.invoke('get-low-stock-products');
     const badge = document.getElementById('notificationBadge');
     if (badge) {
-      if (lowStockProducts.length > 0) {
+      if (Array.isArray(lowStockProducts) && lowStockProducts.length > 0) {
         badge.textContent = lowStockProducts.length;
         badge.style.display = 'inline-block';
       } else {
@@ -816,40 +729,16 @@ function setupConnectionStatus() {
     document.body.appendChild(connectionStatus);
   }
 
-  // استمع لتغييرات حالة الاتصال
   ipcRenderer.on('connection-status', (event, { online }) => {
     if (connectionStatus) {
       if (online) {
-        connectionStatus.textContent = '🟢 متصل';
+        connectionStatus.textContent = 'متصل';
         connectionStatus.className = 'connection-status online';
       } else {
-        connectionStatus.textContent = '🔴 غير متصل';
+        connectionStatus.textContent = 'غير متصل';
         connectionStatus.className = 'connection-status offline';
       }
     }
   });
 }
 
-// ==========More Options Modal Functions ==========
-function openMoreOptions(productId) {
-  const product = products.find(p => p.id === productId);
-  if (!product) return;
-
-  const modal = document.getElementById('moreOptionsModal');
-  const body = document.getElementById('moreOptionsBody');
-  const title = document.getElementById('moreOptionsTitle');
-
-  title.textContent = `خيارات إضافية: ${product.name}`;
-  body.innerHTML = `
-    <button onclick="showQRCode(${product.id}); closeMoreOptionsModal();">📱 عرض QR Code</button>
-    <button onclick="printQRSticker(${product.id}); closeMoreOptionsModal();">🖨️ طباعة استيكر QR</button>
-    <button onclick="printCombinedStickerUI(${product.id}); closeMoreOptionsModal();">🖨️ طباعة استيكر مدمج</button>
-  `;
-
-  modal.classList.remove('hidden');
-}
-
-function closeMoreOptionsModal() {
-  const modal = document.getElementById('moreOptionsModal');
-  if (modal) modal.classList.add('hidden');
-}

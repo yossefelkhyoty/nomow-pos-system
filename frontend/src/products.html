@@ -1,171 +1,424 @@
-<!-- products.html -->
+﻿<!-- products.html -->
 
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 
 <head>
   <meta charset="UTF-8">
-  <title>إدارة المنتجات -علي الجداوي</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>إدارة المنتجات - نظام نُمو</title>
   <link rel="stylesheet" href="../assets/css/styles.css">
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-  <!-- QR Code Library -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="../assets/css/products.css">
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 </head>
 
-<body>
+<body class="products-body">
+
+  <!-- مكتبة الأيقونات (SVG Sprite) -->
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-home" viewBox="0 0 24 24">
+      <path d="M3 10.5 12 3l9 7.5" />
+      <path d="M5 9.5V21h14V9.5" />
+      <path d="M9.5 21v-6h5v6" />
+    </symbol>
+    <symbol id="i-box" viewBox="0 0 24 24">
+      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+      <path d="m3.3 7 8.7 5 8.7-5" />
+      <path d="M12 22V12" />
+    </symbol>
+    <symbol id="i-users" viewBox="0 0 24 24">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24">
+      <path d="M3 3v18h18" />
+      <path d="M7 15v3" />
+      <path d="M12 10v8" />
+      <path d="M17 6v12" />
+    </symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24">
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M5 12h14" />
+      <path d="M12 5v14" />
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24">
+      <path d="m6 9 6 6 6-6" />
+    </symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24">
+      <path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.41l8.7 8.71a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42Z" />
+      <path d="M7.5 7.5h.01" />
+    </symbol>
+    <symbol id="i-coins" viewBox="0 0 24 24">
+      <circle cx="8" cy="8" r="6" />
+      <path d="M18.09 10.37A6 6 0 1 1 10.34 18" />
+      <path d="M7 6h1v4" />
+      <path d="m16.71 13.88.7.71-2.82 2.82" />
+    </symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24">
+      <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+      <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
+      <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24">
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
+    </symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24">
+      <path d="M6 9V2h12v7" />
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+      <rect x="6" y="14" width="12" height="8" rx="1" />
+    </symbol>
+    <symbol id="i-barcode" viewBox="0 0 24 24">
+      <path d="M3 5v14" />
+      <path d="M8 5v14" />
+      <path d="M12 5v14" />
+      <path d="M17 5v14" />
+      <path d="M21 5v14" />
+    </symbol>
+    <symbol id="i-x" viewBox="0 0 24 24">
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </symbol>
+    <symbol id="i-save" viewBox="0 0 24 24">
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
+      <path d="M17 21v-8H7v8" />
+      <path d="M7 3v5h8" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="m8.5 12.5 2.5 2.5 4.5-5" />
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </symbol>
+    <symbol id="i-alert-circle" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v4" />
+      <path d="M12 16h.01" />
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24">
+      <path d="M3 12a9 9 0 0 1 15.5-6.4L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-15.5 6.4L3 16" />
+      <path d="M3 21v-5h5" />
+    </symbol>
+    <symbol id="i-user" viewBox="0 0 24 24">
+      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5" />
+      <path d="M21 12H9" />
+    </symbol>
+  </svg>
 
   <div id="globalNotification" class="alert hidden"></div>
   <div id="connection-status" class="connection-status"></div>
 
   <header>
-    <h1><span class="mohamed">المنتجات</span></h1>
-
-    <div id="lowStockAlert" class="alert hidden">
-      ⚠️ هناك منتجات وصلت للحد الأدنى من المخزون
-    </div>
+    <h1><span class="mohamed">نظام نُمو</span></h1>
     <nav>
-      <button id="nav-home" onclick="loadPage('index.html')">الرئيسية</button>
-      <button id="nav-products" onclick="loadPage('products.html')" class="active">المنتجات</button>
-      <button id="nav-customers" onclick="loadPage('customers.html')">العملاء</button>
-      <button id="nav-dashboard" onclick="loadPage('dashboard.html')">لوحة التحكم</button>
+      <button id="nav-home" onclick="loadPage('index.html')">
+        <svg class="ui-icon"><use href="#i-home"></use></svg>الرئيسية
+      </button>
+      <button id="nav-products" onclick="loadPage('products.html')" class="active">
+        <svg class="ui-icon"><use href="#i-box"></use></svg>المنتجات
+      </button>
+      <button id="nav-customers" onclick="loadPage('customers.html')">
+        <svg class="ui-icon"><use href="#i-users"></use></svg>العملاء
+      </button>
+      <button id="nav-dashboard" onclick="loadPage('dashboard.html')">
+        <svg class="ui-icon"><use href="#i-chart"></use></svg>لوحة التحكم
+      </button>
       <button id="nav-alerts" onclick="loadPage('alerts.html')" style="position: relative;">
-        🔔 التنبيهات
-        <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px; 
-                 background: red; color: white; 
-                 border-radius: 50%; padding: 2px 6px; 
-                 font-size: 12px; display: none;">
-        </span>
+        <svg class="ui-icon"><use href="#i-bell"></use></svg>التنبيهات
+        <span id="notificationBadge"></span>
       </button>
     </nav>
   </header>
 
-  <div class="container">
+  <div class="container products-page">
+
+    <!-- تحذير المخزون المنخفض -->
+    <div id="lowStockAlert" class="low-stock-banner hidden" onclick="showOnlyLowStock()">
+      <span class="low-stock-icon">
+        <svg class="icon"><use href="#i-alert"></use></svg>
+      </span>
+      <span id="lowStockAlertText">هناك منتجات وصلت للحد الأدنى من المخزون</span>
+      <span class="low-stock-cta">عرض الآن</span>
+    </div>
+
+    <!-- ملخص سريع -->
+    <section class="products-summary" aria-label="ملخص المخزون">
+      <article class="summary-card">
+        <span class="summary-icon">
+          <svg class="icon"><use href="#i-box"></use></svg>
+        </span>
+        <div class="summary-body">
+          <p class="summary-label">إجمالي المنتجات</p>
+          <p class="summary-value" id="statTotalProducts">0</p>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <span class="summary-icon">
+          <svg class="icon"><use href="#i-layers"></use></svg>
+        </span>
+        <div class="summary-body">
+          <p class="summary-label">القطع في المخزون</p>
+          <p class="summary-value" id="statTotalUnits">0</p>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <span class="summary-icon">
+          <svg class="icon"><use href="#i-coins"></use></svg>
+        </span>
+        <div class="summary-body">
+          <p class="summary-label">قيمة المخزون (بسعر الجملة)</p>
+          <p class="summary-value" id="statStockValue">0.00 <small>ج.م</small></p>
+        </div>
+      </article>
+
+      <article class="summary-card warn">
+        <span class="summary-icon">
+          <svg class="icon"><use href="#i-alert"></use></svg>
+        </span>
+        <div class="summary-body">
+          <p class="summary-label">تحتاج إعادة طلب</p>
+          <p class="summary-value" id="statLowStock">0</p>
+        </div>
+      </article>
+    </section>
+
     <!-- نموذج إضافة منتج -->
-    <div class="card">
-      <h2>إضافة منتج جديد</h2>
-      <form id="productForm">
-        <div class="form-row">
-          <input type="text" id="serialNumber" placeholder="السيريال نمبر">
-          <input type="text" id="productName" placeholder="اسم المنتج" required>
+    <div class="card products-form-card">
+        <div class="card-head">
+          <div>
+            <h2>
+              <svg class="icon"><use href="#i-plus"></use></svg>
+              إضافة منتج جديد
+            </h2>
+            <p class="card-sub">أدخل بيانات المنتج ثم اضغط حفظ</p>
+          </div>
         </div>
-        <div class="form-row">
-          <input type="number" step="0.01" id="price" placeholder="سعر البيع" required>
-          <input type="number" step="0.01" id="wholesalePrice" placeholder="سعر العملاء" required>
-          <input type="number" step="0.01" id="purchasePrice" placeholder="سعر الجملة" required>
 
-        </div>
-        <div class="form-row">
-          <input type="number" id="quantity" placeholder="الكمية" required>
-          <input type="number" id="minQuantity" placeholder="الحد الأدنى" required>
-          <!-- في قسم إضافة المنتج -->
-          <input type="text" id="category" placeholder="الفئة" list="categorySuggestions">
-        </div>
-        <datalist id="categorySuggestions">
-          <!-- سيتم ملء هذا من JavaScript -->
-        </datalist>
-        <button type="submit">إضافة المنتج</button>
-      </form>
-    </div>
+        <form id="productForm" class="form-grid" autocomplete="off">
+          <div class="field field-serial">
+            <label for="serialNumber">
+              السيريال نمبر <span class="field-hint">(اختياري — يُولَّد تلقائياً)</span>
+            </label>
+            <input type="text" id="serialNumber" placeholder="مثال: 100234">
+          </div>
 
+          <div class="field field-name">
+            <label for="productName">اسم المنتج <span class="req">*</span></label>
+            <input type="text" id="productName" placeholder="اكتب اسم المنتج" required>
+          </div>
 
+          <div class="field">
+            <label for="price">سعر البيع <span class="req">*</span></label>
+            <input type="number" step="0.01" min="0" id="price" placeholder="0.00" required>
+          </div>
 
-    <!-- البحث والتصفية -->
-    <div class="card">
-      <h2>البحث والتصفية</h2>
-      <div class="form-row">
-        <input type="text" id="searchProducts" placeholder="بحث بالاسم أو السيريال" oninput="searchProducts()">
-        <select id="categoryFilter" onchange="filterProducts()">
-          <option value="">جميع الفئات</option>
-          <!-- سيتم ملء هذا من JavaScript -->
-        </select>
+          <div class="field">
+            <label for="wholesalePrice">سعر العملاء <span class="req">*</span></label>
+            <input type="number" step="0.01" min="0" id="wholesalePrice" placeholder="0.00" required>
+          </div>
+
+          <div class="field">
+            <label for="purchasePrice">سعر الجملة <span class="req">*</span></label>
+            <input type="number" step="0.01" min="0" id="purchasePrice" placeholder="0.00" required>
+          </div>
+
+          <div class="field">
+            <label for="quantity">الكمية <span class="req">*</span></label>
+            <input type="number" min="0" id="quantity" placeholder="0" required>
+          </div>
+
+          <div class="field">
+            <label for="minQuantity">الحد الأدنى <span class="req">*</span></label>
+            <input type="number" min="0" id="minQuantity" placeholder="0" required>
+          </div>
+
+          <div class="field">
+            <label for="category">الفئة</label>
+            <input type="text" id="category" placeholder="مثال: إكسسوارات" list="categorySuggestions">
+          </div>
+
+          <datalist id="categorySuggestions"></datalist>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="productSubmitBtn">
+              <svg class="icon"><use href="#i-plus"></use></svg>
+              إضافة المنتج
+            </button>
+            <button type="button" class="btn btn-ghost" onclick="resetProductForm()">
+              <svg class="icon"><use href="#i-x"></use></svg>
+              تفريغ
+            </button>
+          </div>
+        </form>
       </div>
-    </div>
 
-    <!-- جدول المنتجات -->
-    <div class="card">
-      <h2>قائمة المنتجات</h2>
-      <div class="table-container">
-        <table>
-          <thead>
-            <tr>
-              <th>السيريال</th>
-              <th>الاسم</th>
-              <th> السعر البيع</th>
-              <th>سعر العملاء</th>
-              <th>سعر الجملة</th> <!-- ✅ العمود الجديد -->
-              <th>الكمية</th>
-              <th>الفئة</th>
+      <!-- قائمة المنتجات -->
+      <div class="card products-list-card">
+        <div class="card-head">
+          <div>
+            <h2>
+              <svg class="icon"><use href="#i-layers"></use></svg>
+              قائمة المنتجات
+            </h2>
+            <p class="card-sub">ابحث بالاسم أو السيريال وصفِّ حسب الفئة</p>
+          </div>
+          <span id="productsCount" class="results-count">0 منتج</span>
+        </div>
 
-              <th>الإجراءات</th>
-            </tr>
-          </thead>
-          <tbody id="productsTable">
-            <!-- سيتم ملء هذا من JavaScript -->
-          </tbody>
-        </table>
-      </div>
+        <div class="products-toolbar">
+          <div class="toolbar-search">
+            <svg class="icon"><use href="#i-search"></use></svg>
+            <input type="search" id="searchProducts" placeholder="بحث بالاسم أو السيريال..."
+              oninput="searchProducts()" autocomplete="off">
+          </div>
+
+          <div class="toolbar-select">
+            <select id="categoryFilter" onchange="filterProducts()">
+              <option value="">جميع الفئات</option>
+            </select>
+            <svg class="icon"><use href="#i-chevron-down"></use></svg>
+          </div>
+
+          <button type="button" id="lowStockToggle" class="filter-chip" onclick="toggleLowStockFilter()">
+            <svg class="icon"><use href="#i-alert"></use></svg>
+            المنخفضة فقط
+            <span id="lowStockCount" class="chip-count">0</span>
+          </button>
+        </div>
+
+        <div class="products-table-wrap">
+          <table class="products-table">
+            <thead>
+              <tr>
+                <th>المنتج</th>
+                <th>سعر البيع</th>
+                <th>سعر العملاء</th>
+                <th>سعر الجملة</th>
+                <th>الكمية</th>
+                <th>الفئة</th>
+                <th>الإجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="productsTable">
+              <!-- سيتم ملء هذا من JavaScript -->
+            </tbody>
+          </table>
+        </div>
     </div>
   </div>
 
   <!-- نافذة التعديل (Modal) -->
   <div id="editModal" class="modal hidden">
     <div class="modal-content">
-      <h2>تعديل المنتج</h2>
+      <div class="edit-modal-head">
+        <span class="edit-modal-icon">
+          <svg class="icon"><use href="#i-pencil"></use></svg>
+        </span>
+        <div class="edit-modal-title">
+          <h2>تعديل المنتج</h2>
+          <p>عدّل بيانات المنتج ثم احفظ التغييرات</p>
+        </div>
+        <button type="button" class="modal-close" onclick="closeEditModal()" aria-label="إغلاق">
+          <svg class="icon"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+
       <form id="editProductForm">
         <input type="hidden" id="editProductId">
 
-        <label for="editSerialNumber">السيريال:</label>
-        <input type="text" id="editSerialNumber">
+        <div class="edit-modal-body">
+          <div class="field full">
+            <label for="editSerialNumber">السيريال</label>
+            <input type="text" id="editSerialNumber">
+          </div>
 
-        <label for="editProductName">اسم المنتج:</label>
-        <input type="text" id="editProductName" required>
+          <div class="field full">
+            <label for="editProductName">اسم المنتج</label>
+            <input type="text" id="editProductName" required>
+          </div>
 
-        <label for="editPrice">سعر البيع:</label>
-        <input type="number" step="0.01" id="editPrice" required>
+          <div class="field">
+            <label for="editPrice">سعر البيع</label>
+            <input type="number" step="0.01" id="editPrice" required>
+          </div>
 
-        <label for="editWholesalePrice">سعر العملاء</label>
-        <input type="number" step="0.01" id="editWholesalePrice" required>
+          <div class="field">
+            <label for="editWholesalePrice">سعر العملاء</label>
+            <input type="number" step="0.01" id="editWholesalePrice" required>
+          </div>
 
-        <label for="editPurchasePrice">سعر الجملة:</label>
-        <input type="number" step="0.01" id="editPurchasePrice" required>
+          <div class="field full">
+            <label for="editPurchasePrice">سعر الجملة</label>
+            <input type="number" step="0.01" id="editPurchasePrice" required>
+          </div>
 
+          <div class="field">
+            <label for="editQuantity">الكمية</label>
+            <input type="number" id="editQuantity" required>
+          </div>
 
-        <label for="editQuantity">الكمية:</label>
-        <input type="number" id="editQuantity" required>
+          <div class="field">
+            <label for="editMinQuantity">الحد الأدنى</label>
+            <input type="number" id="editMinQuantity" required>
+          </div>
 
-        <label for="editMinQuantity">الحد الأدنى:</label>
-        <input type="number" id="editMinQuantity" required>
-
-        <label for="editCategory">الفئة:</label>
-        <input type="text" id="editCategory">
+          <div class="field full">
+            <label for="editCategory">الفئة</label>
+            <input type="text" id="editCategory">
+          </div>
+        </div>
 
         <div class="modal-actions">
-          <button type="submit">💾 حفظ</button>
-          <button type="button" onclick="closeEditModal()">❌ إلغاء</button>
+          <button type="submit" class="btn btn-primary">
+            <svg class="icon"><use href="#i-save"></use></svg>
+            حفظ التغييرات
+          </button>
+          <button type="button" class="btn btn-ghost" onclick="closeEditModal()">
+            <svg class="icon"><use href="#i-x"></use></svg>
+            إلغاء
+          </button>
         </div>
       </form>
     </div>
   </div>
 
-
-
-
-  <!-- نافذة خيارات إضافية (More Options Modal) -->
-  <div id="moreOptionsModal" class="modal hidden">
-    <div class="modal-content">
-      <h2 id="moreOptionsTitle">خيارات إضافية</h2>
-      <div id="moreOptionsBody" class="modal-actions-list">
-        <!-- الأزرار ستضاف هنا من JS -->
-      </div>
-      <div class="modal-actions">
-        <button type="button" onclick="closeMoreOptionsModal()">إغلاق</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="qrcode-helper.js"></script>
+  <script src="barcode-helper.js"></script>
   <script src="auth-check.js"></script>
   <script src="custom-dialog.js"></script>
+  <script src="ui-select.js"></script>
   <script src="products.js"></script>
 </body>
 

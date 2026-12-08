@@ -3,6 +3,51 @@ const { ipcMain, BrowserWindow } = require('electron');
 
 let isAutoSaving = false;
 
+function localDateString(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// أثر المعاملة على المخزون: البيع يخصم، المرتجع يضيف
+function stockEffect(type, quantity) {
+  const qty = Number(quantity) || 0;
+  return type === 'return' ? qty : -qty;
+}
+
+async function applyStockDelta({ db, syncManager }, productId, delta) {
+  const id = Number(productId);
+  const value = Number(delta) || 0;
+  if (!id || value === 0) return;
+
+  const now = new Date().toISOString();
+  await db.run('UPDATE products SET quantity = quantity + ?, last_modified = ? WHERE id = ?', [value, now, id]);
+
+  const row = await db.get('SELECT * FROM products WHERE id = ?', [id]);
+  if (row) syncManager.addToSyncQueue('products', row, 'update');
+}
+
+// إعادة حساب رصيد العميل من المعاملات والمدفوعات (مصدر واحد للحقيقة)
+async function recalcCustomerBalance({ db, syncManager }, customerId) {
+  const id = Number(customerId);
+  if (!id) return;
+
+  const row = await db.get(
+    `SELECT
+       (SELECT IFNULL(SUM(total), 0) FROM customer_transactions WHERE customer_id = ? AND is_deleted = 0) AS sales,
+       (SELECT IFNULL(SUM(amount), 0) FROM payments WHERE customer_id = ? AND is_deleted = 0) AS paid`,
+    [id, id]
+  );
+
+  const due = (Number(row?.sales) || 0) - (Number(row?.paid) || 0);
+  const now = new Date().toISOString();
+  await db.run('UPDATE customers SET amount_due = ?, last_modified = ? WHERE id = ?', [due, now, id]);
+
+  const customer = await db.get('SELECT * FROM customers WHERE id = ?', [id]);
+  if (customer) syncManager.addToSyncQueue('customers', customer, 'update');
+}
+
 function registerTransactionsIpc({ db, syncManager }) {
   // ====================================================================
   // 1. معاملات الصفحة الرئيسية (كشف الخزينة اليومي - محلي فقط)
@@ -161,6 +206,16 @@ function registerTransactionsIpc({ db, syncManager }) {
         ]
       );
 
+      // تحديث المخزون من الخادم حتى لا يعتمد على الواجهة
+      const type = transaction.type || 'sale';
+      await applyStockDelta(
+        { db, syncManager },
+        transaction.product_id,
+        stockEffect(type, transaction.quantity)
+      );
+
+      await recalcCustomerBalance({ db, syncManager }, transaction.customer_id);
+
       syncManager.addToSyncQueue('customer_transactions', {
         ...transaction,
         id: res.id,
@@ -178,9 +233,11 @@ function registerTransactionsIpc({ db, syncManager }) {
   ipcMain.handle('update-customer-transaction', async (event, transaction) => {
     try {
       const now = new Date().toISOString();
+      const oldRow = await db.get('SELECT * FROM customer_transactions WHERE id = ?', [transaction.id]);
+
       await db.run(
         `UPDATE customer_transactions
-         SET item = ?, price = ?, quantity = ?, total = ?, notes = ?, date = ?, time = ?, type = ?, last_modified = ?
+         SET item = ?, price = ?, quantity = ?, total = ?, notes = ?, date = ?, time = ?, type = ?, product_id = ?, last_modified = ?
          WHERE id = ?`,
         [
           transaction.item,
@@ -191,10 +248,38 @@ function registerTransactionsIpc({ db, syncManager }) {
           transaction.date,
           transaction.time || null,
           transaction.type,
+          transaction.product_id || null,
           now,
           transaction.id
         ]
       );
+
+      // تعديل المخزون بالفرق بين الحالة القديمة والجديدة
+      if (oldRow) {
+        const oldProductId = Number(oldRow.product_id) || null;
+        const newProductId = Number(transaction.product_id) || null;
+        const oldEffect = stockEffect(oldRow.type, oldRow.quantity);
+        const newEffect = stockEffect(transaction.type, transaction.quantity);
+
+        if (oldProductId && newProductId && oldProductId === newProductId) {
+          await applyStockDelta({ db, syncManager }, newProductId, newEffect - oldEffect);
+        } else {
+          if (oldProductId) {
+            await applyStockDelta({ db, syncManager }, oldProductId, -oldEffect);
+          }
+          if (newProductId) {
+            await applyStockDelta({ db, syncManager }, newProductId, newEffect);
+          }
+        }
+      } else {
+        await applyStockDelta(
+          { db, syncManager },
+          transaction.product_id,
+          stockEffect(transaction.type, transaction.quantity)
+        );
+      }
+
+      await recalcCustomerBalance({ db, syncManager }, transaction.customer_id || oldRow?.customer_id);
 
       syncManager.addToSyncQueue('customer_transactions', {
         ...transaction,
@@ -209,19 +294,28 @@ function registerTransactionsIpc({ db, syncManager }) {
   });
 
   // حذف معاملة عميل
-  ipcMain.on('delete-customer-transaction', async (event, transactionId) => {
+  ipcMain.handle('delete-customer-transaction', async (event, transactionId) => {
     try {
       const now = new Date().toISOString();
+      const row = await db.get('SELECT * FROM customer_transactions WHERE id = ?', [transactionId]);
+
       await db.run('UPDATE customer_transactions SET is_deleted = 1, last_modified = ? WHERE id = ?', [now, transactionId]);
 
-      const row = await db.get('SELECT * FROM customer_transactions WHERE id = ?', [transactionId]);
       if (row) {
+        // عكس أثر المعاملة على المخزون
+        await applyStockDelta(
+          { db, syncManager },
+          row.product_id,
+          -stockEffect(row.type, row.quantity)
+        );
+
+        await recalcCustomerBalance({ db, syncManager }, row.customer_id);
         syncManager.addToSyncQueue('customer_transactions', row, 'delete');
       }
 
-      event.reply('customer-transaction-deleted', { success: true });
+      return { success: true };
     } catch (err) {
-      event.reply('customer-transaction-deleted', { success: false, error: err.message });
+      return { success: false, error: err.message };
     }
   });
 
@@ -293,7 +387,7 @@ function registerTransactionsIpc({ db, syncManager }) {
   // جلب معاملات العميل اليوم
   ipcMain.on('get-customer-transactions-today', async (event, { customerId }) => {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = localDateString();
       const rows = await db.all(
         `SELECT * FROM customer_transactions WHERE customer_id = ? AND date = ? AND is_deleted = 0 ORDER BY date ASC, id ASC`,
         [customerId, today]
@@ -347,7 +441,7 @@ function registerTransactionsIpc({ db, syncManager }) {
   // 3. المدفوعات (payments)
   // ====================================================================
 
-  // إضافة دفعة (handle)
+  // إضافة دفعة (قناة واحدة فقط: handle)
   ipcMain.handle('add-payment', async (event, payment) => {
     try {
       const now = new Date().toISOString();
@@ -355,6 +449,9 @@ function registerTransactionsIpc({ db, syncManager }) {
         `INSERT INTO payments (customer_id, amount, payment_method, date, time, notes, last_modified) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [payment.customer_id, payment.amount, payment.payment_method || 'cash', payment.date, payment.time || null, payment.notes || '', now]
       );
+
+      // إعادة حساب رصيد العميل من المعاملات والمدفوعات
+      await recalcCustomerBalance({ db, syncManager }, payment.customer_id);
 
       syncManager.addToSyncQueue('payments', {
         ...payment,
@@ -365,29 +462,6 @@ function registerTransactionsIpc({ db, syncManager }) {
       return { success: true, id: res.id, payment };
     } catch (err) {
       return { success: false, error: err.message };
-    }
-  });
-
-  // إضافة دفعة عبر حدث on وتحديث رصيد العميل
-  ipcMain.on('add-payment', async (event, paymentData) => {
-    try {
-      const now = new Date().toISOString();
-      const res = await db.run(
-        `INSERT INTO payments (customer_id, amount, payment_method, date, time, notes, last_modified) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [paymentData.customer_id, paymentData.amount, paymentData.payment_method || 'cash', paymentData.date, paymentData.time || null, paymentData.notes || '', now]
-      );
-
-      await db.run('UPDATE customers SET amount_due = amount_due - ?, last_modified = ? WHERE id = ?', [paymentData.amount, now, paymentData.customer_id]);
-
-      syncManager.addToSyncQueue('payments', {
-        ...paymentData,
-        id: res.id,
-        last_modified: now
-      }, 'insert');
-
-      event.reply('payment-added', { success: true, id: res.id });
-    } catch (err) {
-      event.reply('payment-added', { success: false, error: err.message });
     }
   });
 
@@ -413,13 +487,21 @@ function registerTransactionsIpc({ db, syncManager }) {
   ipcMain.handle('update-payment', async (event, payment) => {
     try {
       const now = new Date().toISOString();
+      const oldRow = await db.get('SELECT * FROM payments WHERE id = ?', [payment.id]);
+
       await db.run(
         'UPDATE payments SET amount = ?, payment_method = ?, time = ?, notes = ?, last_modified = ? WHERE id = ?',
         [payment.amount, payment.payment_method, payment.time || null, payment.notes, now, payment.id]
       );
 
+      const customerId = payment.customer_id || oldRow?.customer_id;
+      if (customerId) {
+        await recalcCustomerBalance({ db, syncManager }, customerId);
+      }
+
       syncManager.addToSyncQueue('payments', {
         ...payment,
+        customer_id: customerId,
         last_modified: now
       }, 'update');
 
@@ -433,10 +515,12 @@ function registerTransactionsIpc({ db, syncManager }) {
   ipcMain.handle('delete-payment', async (event, paymentId) => {
     try {
       const now = new Date().toISOString();
+      const row = await db.get('SELECT * FROM payments WHERE id = ?', [paymentId]);
+
       await db.run('UPDATE payments SET is_deleted = 1, last_modified = ? WHERE id = ?', [now, paymentId]);
 
-      const row = await db.get('SELECT * FROM payments WHERE id = ?', [paymentId]);
       if (row) {
+        await recalcCustomerBalance({ db, syncManager }, row.customer_id);
         syncManager.addToSyncQueue('payments', row, 'delete');
       }
 
@@ -472,6 +556,7 @@ function registerTransactionsIpc({ db, syncManager }) {
       if (!payment) return;
 
       await db.run('UPDATE payments SET is_deleted = 1, last_modified = ? WHERE id = ?', [now, payment.id]);
+      await recalcCustomerBalance({ db, syncManager }, customerId);
       syncManager.addToSyncQueue('payments', payment, 'delete');
       event.reply('payment-canceled', { success: true });
     } catch (err) {

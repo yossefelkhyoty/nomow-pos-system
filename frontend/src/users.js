@@ -25,8 +25,8 @@ async function loadUsers() {
           <td>مستخدم</td>
           <td>${formatPermissions(user.permissions)}</td>
           <td>
-            <button onclick="prepareEdit(${user.id})" class="btn-small">✏️ تعديل</button>
-            <button onclick="deleteUser(${user.id}, '${user.username}')" class="danger btn-small">🗑️ حذف</button>
+            <button onclick="prepareEdit(${user.id})" class="btn-small"><svg class="ui-icon"><use href="#i-pencil"></use></svg>تعديل</button>
+            <button onclick="deleteUser(${user.id}, '${user.username}')" class="danger btn-small"><svg class="ui-icon"><use href="#i-trash"></use></svg>حذف</button>
           </td>
        `;
         }
@@ -144,7 +144,7 @@ async function deleteUser(id, username) {
     if (!result) return;
 
     if (result.extra !== username) {
-        showNotification('❌ اسم المستخدم غير متطابق', 'error');
+        showNotification('اسم المستخدم غير متطابق', 'error');
         return;
     }
 
@@ -153,7 +153,7 @@ async function deleteUser(id, username) {
         showNotification('تم حذف المستخدم بنجاح', 'info');
         loadUsers();
     } else {
-        showNotification('❌ فشل: ' + deleteResult.error, 'error');
+        showNotification('فشل: ' + deleteResult.error, 'error');
     }
 }
 
@@ -166,6 +166,18 @@ function showNotification(message, type = "info") {
     box.style.display = "block";
     setTimeout(() => box.style.display = "none", 3000);
 }
+
+function loadPage(page) {
+    ipcRenderer.send('load-page', page);
+}
+
+function logout() {
+    sessionStorage.removeItem('currentUser');
+    ipcRenderer.send('logout');
+}
+
+window.loadPage = loadPage;
+window.logout = logout;
 
 window.addEventListener('load', loadUsers);
 

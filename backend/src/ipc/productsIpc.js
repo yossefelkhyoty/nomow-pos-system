@@ -183,13 +183,27 @@ function registerProductsIpc({ db, syncManager, getMainWindow }) {
     }
   });
 
-  // البحث عن منتجات
+  // البحث عن منتجات (السيريال المطابق تماماً أولاً لتسريع الباركود)
   ipcMain.handle('search-products', async (event, searchTerm) => {
     try {
-      return await db.all(
-        `SELECT * FROM products WHERE (serial_number LIKE ? OR name LIKE ?) AND is_deleted = 0 ORDER BY name LIMIT 10`,
-        [`%${searchTerm}%`, `%${searchTerm}%`]
+      const term = String(searchTerm || '').trim();
+      if (!term) return [];
+
+      const exact = await db.get(
+        'SELECT * FROM products WHERE is_deleted = 0 AND (serial_number = ? OR name = ?) LIMIT 1',
+        [term, term]
       );
+
+      const rest = await db.all(
+        `SELECT * FROM products
+         WHERE is_deleted = 0 AND (serial_number LIKE ? OR name LIKE ?)
+           AND (? IS NULL OR id != ?)
+         ORDER BY name
+         LIMIT 10`,
+        [`%${term}%`, `%${term}%`, exact ? exact.id : null, exact ? exact.id : null]
+      );
+
+      return exact ? [exact, ...rest] : rest;
     } catch (err) {
       return [];
     }
@@ -213,11 +227,29 @@ function registerProductsIpc({ db, syncManager, getMainWindow }) {
   // البحث عن المنتجات في الصفحة الرئيسية
   ipcMain.on('search-products-main', async (event, searchTerm) => {
     try {
-      const products = await db.all(
-        'SELECT id, serial_number, name, price, wholesale_price, quantity FROM products WHERE (name LIKE ? OR serial_number LIKE ?) AND is_deleted = 0',
-        [`%${searchTerm}%`, `%${searchTerm}%`]
+      const term = String(searchTerm || '').trim();
+      if (!term) {
+        event.reply('search-products-results', []);
+        return;
+      }
+
+      const exact = await db.get(
+        `SELECT id, serial_number, name, price, wholesale_price, quantity
+         FROM products WHERE is_deleted = 0 AND (serial_number = ? OR name = ?) LIMIT 1`,
+        [term, term]
       );
-      event.reply('search-products-results', products || []);
+
+      const rest = await db.all(
+        `SELECT id, serial_number, name, price, wholesale_price, quantity
+         FROM products
+         WHERE is_deleted = 0 AND (name LIKE ? OR serial_number LIKE ?)
+           AND (? IS NULL OR id != ?)
+         ORDER BY name
+         LIMIT 10`,
+        [`%${term}%`, `%${term}%`, exact ? exact.id : null, exact ? exact.id : null]
+      );
+
+      event.reply('search-products-results', exact ? [exact, ...rest] : rest);
     } catch (err) {
       event.reply('search-products-results', []);
     }

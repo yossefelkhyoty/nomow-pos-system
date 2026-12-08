@@ -160,6 +160,52 @@ async function initializeSchema(db) {
           }
         }
 
+        // ========== فهارس لتحسين سرعة البحث والتقارير ==========
+        const safeIndexes = [
+          `CREATE INDEX IF NOT EXISTS idx_products_name ON products(name)`,
+          `CREATE INDEX IF NOT EXISTS idx_products_serial ON products(serial_number)`,
+          `CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(name)`,
+          `CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)`,
+          `CREATE INDEX IF NOT EXISTS idx_ct_customer_date ON customer_transactions(customer_id, date)`,
+          `CREATE INDEX IF NOT EXISTS idx_ct_product_date ON customer_transactions(product_id, date)`,
+          `CREATE INDEX IF NOT EXISTS idx_ct_type_date ON customer_transactions(type, date, is_deleted)`,
+          `CREATE INDEX IF NOT EXISTS idx_payments_customer_date ON payments(customer_id, date)`,
+          `CREATE INDEX IF NOT EXISTS idx_payments_method_date ON payments(payment_method, date)`,
+          `CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date, is_deleted)`
+        ];
+
+        for (const query of safeIndexes) {
+          try {
+            await db.run(query);
+          } catch (e) {
+            // تجاهل أخطاء إنشاء الفهارس
+          }
+        }
+
+        // إصلاح أي أرصدة قديمة غير متطابقة (المصدر: المعاملات + المدفوعات)
+        try {
+          await db.run(`
+            UPDATE customers
+            SET amount_due = (
+              (SELECT IFNULL(SUM(total), 0) FROM customer_transactions
+                WHERE customer_id = customers.id AND is_deleted = 0)
+              -
+              (SELECT IFNULL(SUM(amount), 0) FROM payments
+                WHERE customer_id = customers.id AND is_deleted = 0)
+            )
+            WHERE is_deleted = 0
+              AND ABS(amount_due - (
+                (SELECT IFNULL(SUM(total), 0) FROM customer_transactions
+                  WHERE customer_id = customers.id AND is_deleted = 0)
+                -
+                (SELECT IFNULL(SUM(amount), 0) FROM payments
+                  WHERE customer_id = customers.id AND is_deleted = 0)
+              )) > 0.001
+          `);
+        } catch (e) {
+          console.error('Balance reconciliation skipped:', e.message);
+        }
+
         // توليد portal_token لأي عملاء قدامى في SQLite بدون توكن
         const customersWithoutToken = await db.all('SELECT id FROM customers WHERE portal_token IS NULL OR portal_token = ""');
         if (customersWithoutToken && customersWithoutToken.length > 0) {

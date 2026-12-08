@@ -3,27 +3,28 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>لوحة التحكم - علي الجداوي</title>
+  <title>لوحة التحكم - نظام نُمو</title>
   <link rel="stylesheet" href="../assets/css/styles.css">
   <link rel="stylesheet" href="../assets/css/dashboard.css">
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
+  <script src="ui-icons.js"></script>
   <div id="globalNotification" class="alert hidden"></div>
 
   <header>
-    <h1><span class="mohamed">علي الجداوي</span></h1>
+    <h1><span class="mohamed">نظام نُمو</span></h1>
     <nav>
-      <button id="nav-home" onclick="loadPage('index.html')">الرئيسية</button>
-      <button id="nav-products" onclick="loadPage('products.html')">المنتجات</button>
-      <button id="nav-customers" onclick="loadPage('customers.html')">العملاء</button>
-      <button id="nav-dashboard" onclick="loadPage('dashboard.html')" class="active">لوحة التحكم</button>
+      <button id="nav-home" onclick="loadPage('index.html')"><svg class="ui-icon"><use href="#i-home"></use></svg>الرئيسية</button>
+      <button id="nav-products" onclick="loadPage('products.html')"><svg class="ui-icon"><use href="#i-box"></use></svg>المنتجات</button>
+      <button id="nav-customers" onclick="loadPage('customers.html')"><svg class="ui-icon"><use href="#i-users"></use></svg>العملاء</button>
+      <button id="nav-dashboard" onclick="loadPage('dashboard.html')" class="active"><svg class="ui-icon"><use href="#i-chart"></use></svg>لوحة التحكم</button>
       <button id="nav-alerts" onclick="loadPage('alerts.html')" style="position: relative;">
-        🔔 التنبيهات
-        <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px; 
-                     background: red; color: white; 
-                     border-radius: 50%; padding: 2px 6px; 
+        <svg class="ui-icon"><use href="#i-bell"></use></svg>التنبيهات
+        <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px;
+                     background: red; color: white;
+                     border-radius: 50%; padding: 2px 6px;
                      font-size: 12px; display: none;">
         </span>
       </button>
@@ -33,14 +34,15 @@
   <div class="dashboard-container">
     <!-- فلترة التاريخ -->
     <div class="dashboard-filters">
-      <div style="font-weight: bold; margin-left: 10px;">📅 التصفية:</div>
+      <div style="font-weight: bold; margin-left: 10px;"><svg class="ui-icon"><use href="#i-calendar"></use></svg>التصفية:</div>
       <select id="periodFilter" onchange="loadDashboardData()">
         <option value="today">اليوم</option>
         <option value="week">هذا الأسبوع</option>
-        <option value="month" selected>هذا الشهر</option>
+        <option value="month">هذا الشهر</option>
         <option value="last_month">الشهر السابق</option>
+        <option value="last30">آخر 30 يوماً</option>
         <option value="year">هذه السنة</option>
-        <option value="all">الكل</option>
+        <option value="all" selected>الكل</option>
         <option value="custom">تاريخ مخصص</option>
       </select>
       <div id="customDates" style="display: none; align-items: center; gap: 10px;">
@@ -49,121 +51,146 @@
       </div>
     </div>
 
-    <!-- بطاقات الإحصائيات الرئيسية -->
+    <p class="muted small" style="margin: -18px 0 22px;">
+      <svg class="ui-icon"><use href="#i-info"></use></svg>هذه اللوحة تعرض مبيعات ومدفوعات العملاء وتفاصيل المنتجات.
+      حركة الكاش اليومية تُدار من الصفحة الرئيسية (كشف الدرج).
+    </p>
+
+    <!-- بطاقات المبيعات والمدفوعات -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-icon">💰</div>
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-cart"></use></svg></div>
         <div class="stat-content">
-          <h3>صافي ربح المحل</h3>
-          <p class="stat-value" id="netProfit">0.00</p>
-          <p class="stat-label">جنيه</p>
-        </div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-icon">📈</div>
-        <div class="stat-content">
-          <h3>إجمالي المبيعات</h3>
+          <h3>صافي مبيعات العملاء</h3>
           <p class="stat-value" id="totalSales">0.00</p>
-          <p class="stat-label">جنيه</p>
+          <p class="stat-label">جنيه — بعد خصم المرتجعات</p>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">📉</div>
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-card"></use></svg></div>
         <div class="stat-content">
-          <h3>تكلُفة المنتجات</h3>
-          <p class="stat-value" id="productCosts">0.00</p>
-          <p class="stat-label">جنيه</p>
+          <h3>مدفوعات المحفظة</h3>
+          <p class="stat-value" id="walletPaid">0.00</p>
+          <p class="stat-label">جنيه — دفعات إلكترونية</p>
         </div>
       </div>
 
-      <div class="stat-card" style="cursor: pointer;" onclick="scrollToSection('productsProfitList')">
-        <div class="stat-icon">💎</div>
+      <div class="stat-card">
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-receipt"></use></svg></div>
         <div class="stat-content">
-          <h3>أرباح المنتجات</h3>
-          <p class="stat-value" id="productNetProfit">0.00</p>
-          <p class="stat-label">تفاصيل الفاتورة</p>
+          <h3>إجمالي مدفوعات العملاء</h3>
+          <p class="stat-value" id="totalPaid">0.00</p>
+          <p class="stat-label">جنيه — نقدي + محفظة</p>
+        </div>
+      </div>
+
+      <div class="stat-card" style="border-right: 4px solid #f59e0b;">
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-pin"></use></svg></div>
+        <div class="stat-content">
+          <h3>مستحقات العملاء</h3>
+          <p class="stat-value" id="outstanding" style="color: #b45309;">0.00</p>
+          <p class="stat-label">جنيه — إجمالي المتبقي عليهم</p>
         </div>
       </div>
     </div>
 
-    <!-- إحصائيات عامة -->
+    <!-- بطاقات عامة -->
     <div class="stats-grid">
       <div class="stat-card">
-        <div class="stat-icon">📦</div>
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-box"></use></svg></div>
         <div class="stat-content">
           <h3>عدد المنتجات</h3>
           <p class="stat-value" id="totalProducts">0</p>
-          <p class="stat-label">منتج متوفر</p>
+          <p class="stat-label">منتج مسجل</p>
         </div>
       </div>
 
       <div class="stat-card" style="border-right: 4px solid #f44336;">
-        <div class="stat-icon">⚠️</div>
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-alert"></use></svg></div>
         <div class="stat-content">
-          <h3>وشك الانتهاء</h3>
+          <h3>مخزون منخفض</h3>
           <p class="stat-value" id="lowStockProducts" style="color: #f44336;">0</p>
-          <p class="stat-label">منتجات منخفضة</p>
+          <p class="stat-label">منتجات تحتاج إعادة طلب</p>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon">👥</div>
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-users"></use></svg></div>
         <div class="stat-content">
           <h3>عدد العملاء</h3>
           <p class="stat-value" id="totalCustomers">0</p>
           <p class="stat-label">عميل مسجل</p>
         </div>
       </div>
-    </div>
 
-    <!-- تفاصيل الربح حسب الفترات -->
-    <div class="dashboard-section">
-      <h2>الربح الزمني لشهر المبيعات</h2>
-      <div class="profit-details">
-        <div class="profit-item">
-          <span class="profit-label">الربح اليومي:</span>
-          <span class="profit-value" id="dailyProfit">0.00 جنيه</span>
-        </div>
-        <div class="profit-item">
-          <span class="profit-label">الربح الأسبوعي:</span>
-          <span class="profit-value" id="weeklyProfit">0.00 جنيه</span>
-        </div>
-        <div class="profit-item">
-          <span class="profit-label">الربح الشهري:</span>
-          <span class="profit-value" id="monthlyProfit">0.00 جنيه</span>
-        </div>
-        <div class="profit-item">
-          <span class="profit-label">الربح السنوي:</span>
-          <span class="profit-value" id="yearlyProfit">0.00 جنيه</span>
+      <div class="stat-card">
+        <div class="stat-icon"><svg class="ui-icon only"><use href="#i-chart"></use></svg></div>
+        <div class="stat-content">
+          <h3>كميات مبيعات العملاء</h3>
+          <p class="stat-value" id="totalQuantity">0</p>
+          <p class="stat-label">قطعة — صافي بعد المرتجعات</p>
         </div>
       </div>
-      <p style="font-size: 0.8rem; color: #64748b; margin-top: 15px;">
-        💡 ملاحظة: يتم حساب أرباح المحل من (مقبوضات الصفحة الرئيسية - مدفوعاتها) + (مدفوعات المحفظة للعملاء).
+    </div>
+
+    <!-- رسم بياني بسيط -->
+    <div class="dashboard-section">
+      <h2><svg class="ui-icon"><use href="#i-trend"></use></svg>مبيعات العملاء آخر 14 يوماً</h2>
+      <div id="dailySalesChart" class="mini-chart"></div>
+      <div class="chart-legend">
+        <span>أعلى قيمة: <strong id="chartMax">0.00</strong> جنيه</span>
+        <span id="chartRangeLabel" class="muted"></span>
+      </div>
+    </div>
+
+    <!-- أفضل وأقل المنتجات -->
+    <div class="dashboard-two-columns">
+      <div class="dashboard-section">
+        <h2><svg class="ui-icon"><use href="#i-flame"></use></svg>أفضل 5 منتجات مبيعاً</h2>
+        <div id="topProductsList" class="products-list"></div>
+      </div>
+
+      <div class="dashboard-section">
+        <h2><svg class="ui-icon"><use href="#i-snow"></use></svg>أقل 5 منتجات مبيعاً</h2>
+        <p class="muted small">يشمل المنتجات التي لم تُبع نهائياً (الكمية = 0).</p>
+        <div id="leastProductsList" class="products-list"></div>
+      </div>
+    </div>
+
+    <!-- جدول تفاصيل مبيعات المنتجات -->
+    <div class="dashboard-section">
+      <div class="section-header">
+        <h2 style="margin: 0; border: none;"><svg class="ui-icon"><use href="#i-file"></use></svg>تفاصيل مبيعات المنتجات</h2>
+        <span class="muted small">المنتجات التي لها حركة في الفترة المحددة</span>
+      </div>
+      <div id="productsSalesList" class="table-wrapper"></div>
+    </div>
+
+    <!-- آخر المدفوعات -->
+    <div class="dashboard-section">
+      <h2><svg class="ui-icon"><use href="#i-receipt"></use></svg>آخر مدفوعات العملاء</h2>
+      <div id="recentPaymentsList" class="table-wrapper"></div>
+    </div>
+
+    <!-- المنتجات منخفضة المخزون -->
+    <div class="dashboard-section">
+      <h2><svg class="ui-icon"><use href="#i-alert"></use></svg>منتجات تحتاج إعادة طلب</h2>
+      <div id="lowStockList" class="table-wrapper"></div>
+    </div>
+
+    <!-- النسخ الاحتياطي والتصدير -->
+    <div class="dashboard-section">
+      <h2><svg class="ui-icon"><use href="#i-database"></use></svg>النسخ الاحتياطي واستخراج البيانات</h2>
+      <p class="muted small">
+        يمكنك تصدير نسخة كاملة من قاعدة البيانات أو تصدير كل البيانات بصيغة JSON.
+        احتفظ بالنسخة في مكان آمن خارج جهاز المحل.
       </p>
-    </div>
-
-    <!-- أكثر المنتجات مبيعاً -->
-    <div class="dashboard-section">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h2 style="margin: 0; border: none;">🔥 أفضل 3 منتجات مبيعاً</h2>
+      <div class="backup-actions">
+        <button type="button" class="btn-primary" onclick="exportDatabaseCopy()"><svg class="ui-icon"><use href="#i-save"></use></svg>تصدير نسخة احتياطية</button>
+        <button type="button" class="btn-primary" onclick="exportAllDataJson()"><svg class="ui-icon"><use href="#i-download"></use></svg>تصدير كل البيانات (JSON)</button>
+        <button type="button" class="btn-danger" onclick="restoreDatabaseBackup()"><svg class="ui-icon"><use href="#i-restore"></use></svg>استعادة نسخة احتياطية</button>
       </div>
-      <div id="topProductsList" class="products-list"></div>
-    </div>
-
-    <!-- أقل المنتجات مبيعاً -->
-    <div class="dashboard-section">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <h2 style="margin: 0; border: none;">❄️ أقل 3 منتجات مبيعاً</h2>
-      </div>
-      <div id="leastProductsList" class="products-list"></div>
-    </div>
-
-    <!-- تفاصيل صافي الربح من المنتجات -->
-    <div id="productsProfitSection" class="dashboard-section">
-      <h2 id="productsProfitListHeading">📑 فاتورة أرباح المنتجات بالتفصيل</h2>
-      <div id="productsProfitList" class="products-list"></div>
     </div>
   </div>
 
@@ -178,12 +205,13 @@
   </div>
 
   <div class="scroll-buttons">
-    <button id="scrollTopBtn">⬆️</button>
-    <button id="scrollBottomBtn">⬇️</button>
+    <button id="scrollTopBtn" title="أعلى"><svg class="ui-icon"><use href="#i-arrow-up"></use></svg></button>
+    <button id="scrollBottomBtn" title="أسفل"><svg class="ui-icon"><use href="#i-arrow-down"></use></svg></button>
   </div>
 
   <script src="auth-check.js"></script>
   <script src="custom-dialog.js"></script>
+  <script src="ui-select.js"></script>
   <script src="dashboard.js"></script>
 </body>
 

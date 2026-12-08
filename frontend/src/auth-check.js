@@ -36,7 +36,7 @@ function updateNavForRole(user) {
     if (user.role === 'admin' && !document.getElementById('nav-users')) {
         const usersBtn = document.createElement('button');
         usersBtn.id = 'nav-users';
-        usersBtn.textContent = 'إدارة المستخدمين';
+        usersBtn.innerHTML = '<svg class="ui-icon"><use href="#i-user"></use></svg>إدارة المستخدمين';
         usersBtn.onclick = () => loadPage('users.html');
         nav.appendChild(usersBtn);
     }
@@ -45,7 +45,7 @@ function updateNavForRole(user) {
     if (!document.getElementById('nav-logout')) {
         const logoutBtn = document.createElement('button');
         logoutBtn.id = 'nav-logout';
-        logoutBtn.textContent = 'تسجيل خروج';
+        logoutBtn.innerHTML = '<svg class="ui-icon"><use href="#i-logout"></use></svg>تسجيل خروج';
         logoutBtn.style.backgroundColor = '#f44336';
         logoutBtn.onclick = () => {
             sessionStorage.removeItem('currentUser');

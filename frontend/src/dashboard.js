@@ -1,74 +1,98 @@
 // dashboard.js
 const { ipcRenderer } = require('electron');
 
-let currentPeriod = 'month';
+let currentPeriod = 'all';
 let currentStartDate = null;
 let currentEndDate = null;
 
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatMoney(value) {
+  return (Number(value) || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function paymentMethodLabel(method) {
+  if (method === 'wallet') return 'محفظة إلكترونية';
+  if (method === 'cash') return 'نقدي';
+  return method || '—';
+}
+
+function statusBadgeClass(status) {
+  if (status === 'نفد') return 'badge badge-danger';
+  if (status === 'منخفض') return 'badge badge-warning';
+  return 'badge badge-success';
+}
+
 // تحميل بيانات الداشبورد
 async function loadDashboardData() {
-  const period = document.getElementById('periodFilter').value;
+  const periodSelect = document.getElementById('periodFilter');
+  const period = periodSelect ? periodSelect.value : 'all';
   currentPeriod = period;
 
   let startDate, endDate;
   const now = new Date();
-
-  // دالة مساعدة للحصول على التاريخ المحلي بصيغة YYYY-MM-DD
-  const getLocalDateString = (date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
-
   const todayStr = getLocalDateString(now);
 
   if (period === 'today') {
     startDate = endDate = todayStr;
   } else if (period === 'week') {
     const dayOfWeek = now.getDay(); // 0 (Sun) to 6 (Sat)
-    // حساب بداية الأسبوع (الاثنين)
     const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
     const start = new Date(now);
     start.setDate(diff);
     startDate = getLocalDateString(start);
-
-    // نهاية الأسبوع (الأحد)
-    const end = new Date(start);
-    end.setDate(start.getDate() + 6);
-    endDate = getLocalDateString(end);
+    endDate = todayStr;
   } else if (period === 'month') {
     startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    // نهاية الشهر
-    const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    endDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${lastDay}`;
+    endDate = todayStr;
   } else if (period === 'last_month') {
-    const lastMonthDate = new Date();
-    lastMonthDate.setMonth(now.getMonth() - 1);
+    const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const year = lastMonthDate.getFullYear();
     const month = lastMonthDate.getMonth();
     startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
     const lastDay = new Date(year, month + 1, 0).getDate();
-    endDate = `${year}-${String(month + 1).padStart(2, '0')}-${lastDay}`;
+    endDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  } else if (period === 'last30') {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 29);
+    startDate = getLocalDateString(start);
+    endDate = todayStr;
   } else if (period === 'year') {
     startDate = `${now.getFullYear()}-01-01`;
-    endDate = `${now.getFullYear()}-12-31`;
+    endDate = todayStr;
   } else if (period === 'all') {
     startDate = '2000-01-01';
-    endDate = '2099-12-31';
+    endDate = todayStr;
   }
 
   // إظهار/إخفاء حقول التاريخ المخصص
   const customDatesDiv = document.getElementById('customDates');
-  if (period === 'custom') {
-    customDatesDiv.style.display = 'flex';
-  } else {
-    customDatesDiv.style.display = 'none';
+  if (customDatesDiv) {
+    customDatesDiv.style.display = period === 'custom' ? 'flex' : 'none';
   }
 
   if (period === 'custom') {
-    startDate = document.getElementById('customStartDate').value;
-    endDate = document.getElementById('customEndDate').value;
+    const customStart = document.getElementById('customStartDate');
+    const customEnd = document.getElementById('customEndDate');
+    startDate = customStart ? customStart.value : '';
+    endDate = customEnd ? customEnd.value : '';
     if (!startDate || !endDate) return;
   }
 
@@ -84,96 +108,87 @@ async function loadDashboardData() {
     updateDashboard(dashboardData);
   } catch (error) {
     console.error('Error loading dashboard data:', error);
-    showNotification('حدث خطأ في تحميل البيانات', 'error');
+    showNotification('حدث خطأ في تحميل بيانات لوحة التحكم', 'error');
   }
 }
 
 // تحديث الداشبورد بالبيانات
-function updateDashboard(data) {
-  // تحديث الإحصائيات الرئيسية
-  document.getElementById('netProfit').textContent = data.netProfit.toFixed(2);
-  document.getElementById('totalSales').textContent = data.totalSales.toFixed(2);
-  document.getElementById('productCosts').textContent = data.productCosts.toFixed(2);
-  document.getElementById('productNetProfit').textContent = (data.totalSales - data.productCosts).toFixed(2);
+function updateDashboard(data = {}) {
+  document.getElementById('totalSales').textContent = formatMoney(data.totalSales);
+  document.getElementById('walletPaid').textContent = formatMoney(data.walletPaid);
+  document.getElementById('totalPaid').textContent = formatMoney(data.totalPaid);
+  document.getElementById('outstanding').textContent = formatMoney(data.outstanding);
 
-  // إحصائيات عامة
-  document.getElementById('totalProducts').textContent = data.totalProducts;
-  document.getElementById('lowStockProducts').textContent = data.lowStockProducts;
-  document.getElementById('totalCustomers').textContent = data.totalCustomers;
+  document.getElementById('totalProducts').textContent = Number(data.totalProducts) || 0;
+  document.getElementById('lowStockProducts').textContent = Number(data.lowStockProducts) || 0;
+  document.getElementById('totalCustomers').textContent = Number(data.totalCustomers) || 0;
+  document.getElementById('totalQuantity').textContent = Number(data.totalQuantity) || 0;
 
-  // تحديث تفاصيل الربح الزمني (أرباح المحل)
-  document.getElementById('dailyProfit').textContent = `${data.dailyProfit.toFixed(2)} جنيه`;
-  document.getElementById('weeklyProfit').textContent = `${data.weeklyProfit.toFixed(2)} جنيه`;
-  document.getElementById('monthlyProfit').textContent = `${data.monthlyProfit.toFixed(2)} جنيه`;
-  document.getElementById('yearlyProfit').textContent = `${data.yearlyProfit.toFixed(2)} جنيه`;
-
-  // تحديث قائمة أكثر المنتجات مبيعاً
-  displayTopProducts(data.topProducts, 'topProductsList');
-
-  // تحديث قائمة أقل المنتجات مبيعاً
-  displayLeastProducts(data.leastProducts, 'leastProductsList');
-
-  // تحديث صافي الربح من المنتجات
-  displayProductsProfit(data.productsProfit, 'productsProfitList');
+  displayTopProducts(Array.isArray(data.topProducts) ? data.topProducts : []);
+  displayLeastProducts(Array.isArray(data.leastProducts) ? data.leastProducts : []);
+  displayProductsSales(Array.isArray(data.productsSales) ? data.productsSales : []);
+  displayRecentPayments(Array.isArray(data.recentPayments) ? data.recentPayments : []);
+  displayLowStock(Array.isArray(data.lowStockList) ? data.lowStockList : []);
+  displayDailyChart(Array.isArray(data.dailySales) ? data.dailySales : []);
 }
 
-function displayTopProducts(products, containerId) {
-  const container = document.getElementById(containerId);
+function productCard(product, index) {
+  const card = document.createElement('div');
+  card.className = 'product-card';
+  card.onclick = () => showProductDetails(product);
+  card.innerHTML = `
+    <div class="product-rank">${index + 1}</div>
+    <div class="product-info">
+      <h4>${escapeHtml(product.name)}</h4>
+      <p class="product-serial">${escapeHtml(product.serial_number || 'بدون سيريال')}</p>
+      <div class="product-stats">
+        <span>الكمية المباعة: <strong>${Number(product.totalQuantity) || 0}</strong></span>
+        <span>قيمة المبيعات: <strong>${formatMoney(product.totalRevenue)}</strong></span>
+        <span>المخزون: <strong>${Number(product.stock) || 0}</strong></span>
+        <span class="${statusBadgeClass(product.status)}">${escapeHtml(product.status || '—')}</span>
+      </div>
+    </div>
+    <div class="product-arrow"><svg class="ui-icon only"><use href="#i-search"></use></svg></div>
+  `;
+  return card;
+}
+
+function emptyState(text) {
+  const p = document.createElement('p');
+  p.className = 'no-data';
+  p.textContent = text;
+  return p;
+}
+
+function displayTopProducts(products) {
+  const container = document.getElementById('topProductsList');
+  if (!container) return;
   container.innerHTML = '';
   if (products.length === 0) {
-    container.innerHTML = '<p class="no-data">لم يتم بيع أي منتجات في هذه الفترة</p>';
+    container.appendChild(emptyState('لا توجد مبيعات منتجات في الفترة المحددة'));
     return;
   }
-  products.forEach((product, index) => {
-    const card = document.createElement('div');
-    card.className = 'product-card';
-    card.onclick = () => showProductDetails(product);
-    card.innerHTML = `
-      <div class="product-rank">${index + 1}</div>
-      <div class="product-info">
-        <h4>${product.name}</h4>
-        <div class="product-stats">
-          <span>الكمية: <strong>${product.totalQuantity}</strong></span>
-          <span>المكسب: <strong style="color: #10b981;">${product.netProfit.toFixed(2)} جنيه</strong></span>
-        </div>
-      </div>
-      <div class="product-arrow">🔍</div>
-    `;
-    container.appendChild(card);
-  });
+  products.forEach((product, index) => container.appendChild(productCard(product, index)));
 }
 
-function displayLeastProducts(products, containerId) {
-  const container = document.getElementById(containerId);
+function displayLeastProducts(products) {
+  const container = document.getElementById('leastProductsList');
+  if (!container) return;
   container.innerHTML = '';
   if (products.length === 0) {
-    container.innerHTML = '<p class="no-data">لا توجد بيانات</p>';
+    container.appendChild(emptyState('لا توجد منتجات مسجلة'));
     return;
   }
-  products.forEach((product, index) => {
-    const card = document.createElement('div');
-    card.className = 'product-card';
-    card.onclick = () => showProductDetails(product);
-    card.innerHTML = `
-      <div class="product-rank">${index + 1}</div>
-      <div class="product-info">
-        <h4>${product.name}</h4>
-        <div class="product-stats">
-          <span>الكمية: <strong>${product.totalQuantity}</strong></span>
-          <span>المكسب: <strong style="color: #ef4444;">${product.netProfit.toFixed(2)} جنيه</strong></span>
-        </div>
-      </div>
-      <div class="product-arrow">🔍</div>
-    `;
-    container.appendChild(card);
-  });
+  products.forEach((product, index) => container.appendChild(productCard(product, index)));
 }
 
-function displayProductsProfit(products, containerId) {
-  const container = document.getElementById(containerId);
+function displayProductsSales(products) {
+  const container = document.getElementById('productsSalesList');
+  if (!container) return;
   container.innerHTML = '';
+
   if (products.length === 0) {
-    container.innerHTML = '<p class="no-data">لا توجد بيانات</p>';
+    container.appendChild(emptyState('لا توجد حركة مبيعات منتجات في الفترة المحددة'));
     return;
   }
 
@@ -183,36 +198,166 @@ function displayProductsProfit(products, containerId) {
     <thead>
       <tr>
         <th>المنتج</th>
-        <th>الكمية</th>
-        <th>إجمالي البيع</th>
-        <th>تكلفة الشراء</th>
-        <th>صافي الربح</th>
+        <th>السيريال</th>
+        <th>الفئة</th>
+        <th>مبيعات العملاء</th>
+        <th>مبيعات الرئيسية</th>
+        <th>صافي الكمية</th>
+        <th>قيمة المبيعات</th>
+        <th>المخزون</th>
+        <th>الحالة</th>
       </tr>
     </thead>
-    <tbody id="productsProfitTableBody"></tbody>
+    <tbody></tbody>
   `;
-  container.appendChild(table);
 
-  const tbody = document.getElementById('productsProfitTableBody');
-  products.forEach(p => {
+  const tbody = table.querySelector('tbody');
+  products.forEach((product) => {
     const row = document.createElement('tr');
-    row.onclick = () => showProductDetails(p);
     row.style.cursor = 'pointer';
-    const cost = p.totalQuantity * p.purchasePrice;
+    row.onclick = () => showProductDetails(product);
     row.innerHTML = `
-      <td>${p.name}</td>
-      <td>${p.totalQuantity}</td>
-      <td>${p.totalRevenue.toFixed(2)}</td>
-      <td>${cost.toFixed(2)}</td>
-      <td style="font-weight: bold; color: ${p.netProfit >= 0 ? '#10b981' : '#ef4444'}">
-        ${p.netProfit.toFixed(2)}
-      </td>
+      <td><strong>${escapeHtml(product.name)}</strong></td>
+      <td>${escapeHtml(product.serial_number || '—')}</td>
+      <td>${escapeHtml(product.category || '—')}</td>
+      <td>${Number(product.customerQuantity) || 0}</td>
+      <td>${Number(product.mainQuantity) || 0}</td>
+      <td><strong>${Number(product.totalQuantity) || 0}</strong></td>
+      <td>${formatMoney(product.totalRevenue)}</td>
+      <td>${Number(product.stock) || 0}</td>
+      <td><span class="${statusBadgeClass(product.status)}">${escapeHtml(product.status || '—')}</span></td>
     `;
     tbody.appendChild(row);
+  });
+
+  container.appendChild(table);
+}
+
+function displayRecentPayments(payments) {
+  const container = document.getElementById('recentPaymentsList');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (payments.length === 0) {
+    container.appendChild(emptyState('لا توجد مدفوعات في الفترة المحددة'));
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'dashboard-table';
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th>العميل</th>
+        <th>المبلغ</th>
+        <th>طريقة الدفع</th>
+        <th>التاريخ</th>
+        <th>الوقت</th>
+        <th>ملاحظات</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  `;
+
+  const tbody = table.querySelector('tbody');
+  payments.forEach((payment) => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${escapeHtml(payment.customer_name || 'عميل محذوف')}</td>
+      <td><strong>${formatMoney(payment.amount)}</strong></td>
+      <td>${escapeHtml(paymentMethodLabel(payment.payment_method))}</td>
+      <td>${escapeHtml(payment.date || '—')}</td>
+      <td>${escapeHtml(payment.time || '—')}</td>
+      <td>${escapeHtml(payment.notes || '—')}</td>
+    `;
+    tbody.appendChild(row);
+  });
+
+  container.appendChild(table);
+}
+
+function displayLowStock(products) {
+  const container = document.getElementById('lowStockList');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (products.length === 0) {
+    container.appendChild(emptyState('لا توجد منتجات منخفضة المخزون حالياً'));
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'dashboard-table';
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th>المنتج</th>
+        <th>السيريال</th>
+        <th>الفئة</th>
+        <th>الكمية الحالية</th>
+        <th>الحد الأدنى</th>
+        <th>الحالة</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  `;
+
+  const tbody = table.querySelector('tbody');
+  products.forEach((product) => {
+    const status = Number(product.quantity) <= 0 ? 'نفد' : 'منخفض';
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td><strong>${escapeHtml(product.name)}</strong></td>
+      <td>${escapeHtml(product.serial_number || '—')}</td>
+      <td>${escapeHtml(product.category || '—')}</td>
+      <td>${Number(product.quantity) || 0}</td>
+      <td>${Number(product.min_quantity) || 0}</td>
+      <td><span class="${statusBadgeClass(status)}">${status}</span></td>
+    `;
+    tbody.appendChild(row);
+  });
+
+  container.appendChild(table);
+}
+
+function displayDailyChart(days) {
+  const container = document.getElementById('dailySalesChart');
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (days.length === 0) {
+    container.appendChild(emptyState('لا توجد بيانات'));
+    return;
+  }
+
+  const maxValue = Math.max(...days.map((day) => Math.abs(Number(day.total) || 0)), 0);
+  const maxEl = document.getElementById('chartMax');
+  if (maxEl) maxEl.textContent = formatMoney(maxValue);
+
+  const first = days[0]?.date || '';
+  const last = days[days.length - 1]?.date || '';
+  const rangeEl = document.getElementById('chartRangeLabel');
+  if (rangeEl) rangeEl.textContent = `${first} → ${last}`;
+
+  days.forEach((day) => {
+    const value = Number(day.total) || 0;
+    const height = maxValue > 0 ? Math.max(4, Math.round((Math.abs(value) / maxValue) * 100)) : 4;
+    const item = document.createElement('div');
+    item.className = 'mini-bar-item';
+    item.title = `${day.date}: ${formatMoney(value)} جنيه`;
+    item.innerHTML = `
+      <span class="mini-bar-value">${value > 0 ? formatMoney(value) : ''}</span>
+      <div class="mini-bar-track">
+        <div class="mini-bar ${value < 0 ? 'negative' : ''}" style="height:${height}%"></div>
+      </div>
+      <span class="mini-bar-label">${String(day.date || '').slice(5)}</span>
+    `;
+    container.appendChild(item);
   });
 }
 
 async function showProductDetails(product) {
+  if (!product || !product.product_id) return;
   try {
     const details = await ipcRenderer.invoke('get-product-dashboard-details', {
       productId: product.product_id,
@@ -220,74 +365,146 @@ async function showProductDetails(product) {
       endDate: currentEndDate
     });
 
-    if (!details) return;
+    if (!details) {
+      showNotification('لم يتم العثور على بيانات هذا المنتج', 'warning');
+      return;
+    }
 
-    document.getElementById('modalProductName').textContent = product.name;
-    document.getElementById('productDetailsContent').innerHTML = `
+    const nameEl = document.getElementById('modalProductName');
+    const contentEl = document.getElementById('modalProductDetails');
+    if (!nameEl || !contentEl) return;
+
+    nameEl.textContent = product.name;
+    contentEl.innerHTML = `
       <div class="details-grid">
         <div class="detail-item">
-          <span class="detail-label">👥 الكمية المباعة من العملاء (الصافي):</span>
-          <span class="detail-value">${details.quantityFromCustomers} قطعة</span>
+          <span class="detail-label">الكمية المباعة من العملاء (صافي):</span>
+          <span class="detail-value">${Number(details.quantityFromCustomers) || 0} قطعة</span>
         </div>
         <div class="detail-item">
-          <span class="detail-label">🏠 الكمية المباعة من الرئيسية:</span>
-          <span class="detail-value">${details.quantityFromMain} قطعة</span>
+          <span class="detail-label">الكمية المباعة من الرئيسية:</span>
+          <span class="detail-value">${Number(details.quantityFromMain) || 0} قطعة</span>
         </div>
         <div class="detail-item">
-          <span class="detail-label">💰 سعر الجملة الحالي:</span>
-          <span class="detail-value">${product.purchasePrice.toFixed(2)} جنيه</span>
+          <span class="detail-label">المرتجعات:</span>
+          <span class="detail-value">${Number(details.customerReturnQty) || 0} قطعة — ${formatMoney(details.customerReturnsTotal)} جنيه</span>
         </div>
-        <div class="detail-item total-row">
-          <span class="detail-label">📊 إجمالي الربح من هذا المنتج:</span>
-          <span class="detail-value" style="color: #10b981;">${details.netProfit.toFixed(2)} جنيه</span>
+        <div class="detail-item">
+          <span class="detail-label">المخزون الحالي:</span>
+          <span class="detail-value">${Number(details.product?.quantity) || 0} قطعة</span>
         </div>
-        <div class="detail-summary">
-          <span>إجمالي البيع: ${details.totalRevenue.toFixed(2)} جنيه</span>
-          <span>تكلُفة الجملة: ${(details.totalQuantity * product.purchasePrice).toFixed(2)} جنيه</span>
-          <span style="font-weight: bold; border-top: 1px solid #ddd; padding-top: 5px; margin-top: 5px; display: block;">
-            صافي الربح: ${details.netProfit.toFixed(2)} جنيه
-          </span>
+        <div class="detail-item">
+          <span class="detail-label">سعر البيع:</span>
+          <span class="detail-value">${formatMoney(details.product?.price)} جنيه</span>
+        </div>
+        <div class="detail-item">
+          <span class="detail-label">سعر العملاء:</span>
+          <span class="detail-value">${formatMoney(details.product?.wholesale_price)} جنيه</span>
+        </div>
+        <div class="detail-item highlight">
+          <span class="detail-label">إجمالي الكمية المباعة:</span>
+          <span class="detail-value">${Number(details.totalQuantity) || 0} قطعة</span>
+        </div>
+        <div class="detail-item highlight">
+          <span class="detail-label">إجمالي قيمة المبيعات:</span>
+          <span class="detail-value">${formatMoney(details.totalRevenue)} جنيه</span>
         </div>
       </div>
     `;
 
-    document.getElementById('productModal').classList.remove('hidden');
+    const modal = document.getElementById('productModal');
+    if (modal) modal.classList.remove('hidden');
   } catch (error) {
     console.error('Error loading product details:', error);
+    showNotification('حدث خطأ في تحميل تفاصيل المنتج', 'error');
   }
 }
 
 function closeProductModal() {
-  document.getElementById('productModal').classList.add('hidden');
+  const modal = document.getElementById('productModal');
+  if (modal) modal.classList.add('hidden');
 }
 
 function scrollToSection(id) {
-  document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+  const section = document.getElementById(id);
+  if (section) section.scrollIntoView({ behavior: 'smooth' });
 }
 
 function loadPage(page) {
   ipcRenderer.send('load-page', page);
 }
 
-function showNotification(message, type = "info") {
-  const box = document.getElementById("globalNotification");
+function showNotification(message, type = 'info') {
+  const box = document.getElementById('globalNotification');
   if (!box) return;
-  box.className = "alert " + type;
+  box.className = 'alert ' + type;
   box.textContent = message;
   box.classList.remove('hidden');
-  setTimeout(() => box.classList.add('hidden'), 5000);
+  setTimeout(() => box.classList.add('hidden'), 6000);
+}
+
+async function exportDatabaseCopy() {
+  try {
+    const result = await ipcRenderer.invoke('export-database-copy');
+    if (!result || result.canceled) return;
+    if (result.success) {
+      showNotification(`تم حفظ النسخة الاحتياطية في: ${result.path}`, 'success');
+    } else {
+      showNotification(result.error || 'فشل إنشاء النسخة الاحتياطية', 'error');
+    }
+  } catch (error) {
+    console.error('Export database error:', error);
+    showNotification('حدث خطأ أثناء تصدير النسخة الاحتياطية', 'error');
+  }
+}
+
+async function exportAllDataJson() {
+  try {
+    const result = await ipcRenderer.invoke('export-all-data-json');
+    if (!result || result.canceled) return;
+    if (result.success) {
+      showNotification(`تم تصدير كل البيانات إلى: ${result.path}`, 'success');
+    } else {
+      showNotification(result.error || 'فشل تصدير البيانات', 'error');
+    }
+  } catch (error) {
+    console.error('Export JSON error:', error);
+    showNotification('حدث خطأ أثناء تصدير البيانات', 'error');
+  }
+}
+
+async function restoreDatabaseBackup() {
+  try {
+    const filePath = await ipcRenderer.invoke('select-backup-file');
+    if (!filePath) return;
+
+    const result = await ipcRenderer.invoke('restore-database-backup', filePath);
+    if (result && result.success) {
+      showNotification('تمت الاستعادة، جاري إعادة تشغيل البرنامج...', 'success');
+    } else if (result && result.canceled) {
+      // ألغى المستخدم من نافذة التأكيد
+    } else {
+      showNotification((result && result.error) || 'فشل استعادة النسخة الاحتياطية', 'error');
+    }
+  } catch (error) {
+    console.error('Restore database error:', error);
+    showNotification('حدث خطأ أثناء استعادة النسخة الاحتياطية', 'error');
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
   loadDashboardData();
-  updateNotificationBadge(); // تحديث شارة التنبيهات
-
-  // تحديث دوري للإشعارات كل 30 ثانية
+  updateNotificationBadge();
   setInterval(updateNotificationBadge, 30000);
 
-  // شريط التمرير
-  document.getElementById('scrollTopBtn').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-  document.getElementById('scrollBottomBtn').onclick = () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  const scrollTopBtn = document.getElementById('scrollTopBtn');
+  const scrollBottomBtn = document.getElementById('scrollBottomBtn');
+  if (scrollTopBtn) {
+    scrollTopBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  if (scrollBottomBtn) {
+    scrollBottomBtn.onclick = () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  }
 });
 
 // ✅ وظيفة تحديث شارة التنبيهات (الجرس الاحمر)
@@ -295,13 +512,12 @@ async function updateNotificationBadge() {
   try {
     const lowStockProducts = await ipcRenderer.invoke('get-low-stock-products');
     const badge = document.getElementById('notificationBadge');
-    if (badge) {
-      if (lowStockProducts.length > 0) {
-        badge.textContent = lowStockProducts.length;
-        badge.style.display = 'inline-block';
-      } else {
-        badge.style.display = 'none';
-      }
+    if (!badge) return;
+    if (Array.isArray(lowStockProducts) && lowStockProducts.length > 0) {
+      badge.textContent = lowStockProducts.length;
+      badge.style.display = 'inline-block';
+    } else {
+      badge.style.display = 'none';
     }
   } catch (err) {
     console.error('Error updating badge:', err);

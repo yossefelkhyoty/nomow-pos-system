@@ -656,7 +656,7 @@ const CustomerPortal = () => {
       </div>
 
       <footer className="portal-footer">
-        <p>© {new Date().getFullYear()} نظام علي الجداوي • جميع الحقوق محفوظة</p>
+        <p>© {new Date().getFullYear()} نظام نُمو • جميع الحقوق محفوظة</p>
       </footer>
     </div>
   );

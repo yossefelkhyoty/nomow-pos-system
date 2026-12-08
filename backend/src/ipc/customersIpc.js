@@ -4,33 +4,45 @@ const crypto = require('crypto');
 const { webPortalUrl } = require('../config/env');
 
 function registerCustomersIpc({ db, syncManager }) {
-  // جلب قائمة العملاء
+  // جلب قائمة العملاء مع الرصيد المحسوب في استعلام واحد
   ipcMain.on('get-customers', async (event, filters = {}) => {
     try {
-      let query = 'SELECT * FROM customers WHERE is_deleted = 0';
+      let query = `
+        SELECT c.*,
+          (
+            SELECT IFNULL(SUM(ct.total), 0)
+            FROM customer_transactions ct
+            WHERE ct.customer_id = c.id AND ct.is_deleted = 0
+          ) - (
+            SELECT IFNULL(SUM(p.amount), 0)
+            FROM payments p
+            WHERE p.customer_id = c.id AND p.is_deleted = 0
+          ) AS total_balance
+        FROM customers c
+        WHERE c.is_deleted = 0`;
       const params = [];
 
       if (filters.search) {
-        query += ' AND name LIKE ?';
+        query += ' AND c.name LIKE ?';
         params.push(`%${filters.search}%`);
       }
 
       if (filters.searchById) {
-        query += ' AND id = ?';
+        query += ' AND c.id = ?';
         params.push(filters.searchById);
       }
 
       if (filters.searchByPhone) {
-        query += ' AND phone LIKE ?';
+        query += ' AND c.phone LIKE ?';
         params.push(`%${filters.searchByPhone}%`);
       }
 
       if (filters.date) {
-        query += ' AND date = ?';
+        query += ' AND c.date = ?';
         params.push(filters.date);
       }
 
-      query += ' ORDER BY name ASC';
+      query += ' ORDER BY c.name ASC';
 
       const customers = await db.all(query, params);
       event.reply('customers-data', { customers: customers || [] });

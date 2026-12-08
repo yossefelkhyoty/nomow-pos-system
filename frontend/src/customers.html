@@ -4,23 +4,24 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>إدارة العملاء - علي الجداوي</title>
+  <title>إدارة العملاء - نظام نُمو</title>
   <link rel="stylesheet" href="../assets/css/loky.css">
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
+  <script src="ui-icons.js"></script>
   <div id="globalNotification" class="notification-box"></div>
   <div id="connection-status" class="connection-status"></div>
   <header>
     <h1><span class="mohamed">العملاء </span></h1>
     <nav>
-      <button id="nav-home" onclick="loadPage('index.html')">الرئيسية</button>
-      <button id="nav-products" onclick="loadPage('products.html')">المنتجات</button>
-      <button id="nav-customers" onclick="loadPage('customers.html')" class="active">العملاء</button>
-      <button id="nav-dashboard" onclick="loadPage('dashboard.html')">لوحة التحكم</button>
+      <button id="nav-home" onclick="loadPage('index.html')"><svg class="ui-icon"><use href="#i-home"></use></svg>الرئيسية</button>
+      <button id="nav-products" onclick="loadPage('products.html')"><svg class="ui-icon"><use href="#i-box"></use></svg>المنتجات</button>
+      <button id="nav-customers" onclick="loadPage('customers.html')" class="active"><svg class="ui-icon"><use href="#i-users"></use></svg>العملاء</button>
+      <button id="nav-dashboard" onclick="loadPage('dashboard.html')"><svg class="ui-icon"><use href="#i-chart"></use></svg>لوحة التحكم</button>
       <button id="nav-alerts" onclick="loadPage('alerts.html')" style="position: relative;">
-        🔔 التنبيهات
+        <svg class="ui-icon"><use href="#i-bell"></use></svg>التنبيهات
         <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px; 
                  background: red; color: white; 
                  border-radius: 50%; padding: 2px 6px; 
@@ -50,13 +51,9 @@
         </div>
         <div style="display: flex; gap: 10px; margin-top: 10px;">
           <button type="submit" style="flex: 1; margin: 0; padding: 12px;">إضافة عميل</button>
-          <button type="button" onclick="startCustomerMerge()"
-            style="flex: 1; margin: 0; background-color: #607D8B; padding: 12px;">🔄 دمج نسخة احتياطية</button>
           <button type="button" onclick="forceSyncAllCustomers()"
-            style="flex: 1.5; margin: 0; background-color: #4CAF50; padding: 12px;">🚀 مزامنة كافة العملاء
+            style="flex: 1.5; margin: 0; background-color: #4CAF50; padding: 12px;"><svg class="ui-icon"><use href="#i-refresh"></use></svg>مزامنة كافة العملاء
             للسحابة</button>
-          <button type="button" onclick="pullFromSupabase()"
-            style="flex: 1.5; margin: 0; background-color: #2196F3; padding: 12px;">☁️ جلب البيانات من السحابة</button>
         </div>
       </form>
     </div>
@@ -96,8 +93,8 @@
       <input type="text" id="editCustomerPhone" placeholder="رقم الهاتف">
       <input type="text" id="editCustomerNotes" placeholder="ملاحظات">
       <div class="modal-actions">
-        <button onclick="saveCustomerEdit()">💾 حفظ</button>
-        <button onclick="closeEditModal()">❌ إلغاء</button>
+        <button onclick="saveCustomerEdit()"><svg class="ui-icon"><use href="#i-save"></use></svg>حفظ</button>
+        <button onclick="closeEditModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
       </div>
     </div>
   </div>
@@ -123,7 +120,7 @@
         </table>
       </div>
       <div class="modal-actions">
-        <button onclick="closeMergeModal()">❌ إلغاء</button>
+        <button onclick="closeMergeModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
       </div>
     </div>
   </div>

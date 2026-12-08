@@ -4,76 +4,369 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>تسجيل الدخول - علي الجداوي</title>
+    <title>تسجيل الدخول - نظام نُمو</title>
     <link rel="stylesheet" href="../assets/css/styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+        }
+
         body {
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            min-height: 100vh;
             margin: 0;
-            background-color: var(--light-bg);
+            background: radial-gradient(circle at 15% 20%, rgba(2, 132, 199, 0.08) 0%, transparent 45%),
+                        radial-gradient(circle at 85% 80%, rgba(14, 165, 233, 0.06) 0%, transparent 45%),
+                        #f8fafc;
+            color: #0f172a;
+            user-select: none;
+            position: relative;
+            overflow: hidden;
         }
 
-        .login-container {
-            width: 400px;
-            padding: 40px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: var(--shadow);
-            border-top: 5px solid var(--shirt-hex);
+        /* دوائر جمالية ناعمة في الخلفية */
+        .bg-glow-1 {
+            position: absolute;
+            width: 480px;
+            height: 480px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(2, 132, 199, 0.12), rgba(20, 184, 166, 0.08));
+            top: -120px;
+            right: -120px;
+            filter: blur(80px);
+            z-index: 0;
+            pointer-events: none;
         }
 
-        .login-container h2 {
-            margin-bottom: 30px;
-            color: var(--shirt-hex);
+        .bg-glow-2 {
+            position: absolute;
+            width: 420px;
+            height: 420px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(2, 132, 199, 0.1), rgba(99, 102, 241, 0.07));
+            bottom: -100px;
+            left: -100px;
+            filter: blur(80px);
+            z-index: 0;
+            pointer-events: none;
         }
 
-        .login-container input {
+        /* البطاقة الرئيسية العائمة */
+        .login-card {
+            position: relative;
+            z-index: 1;
             width: 100%;
-            margin-bottom: 20px;
-            padding: 12px;
-            box-sizing: border-box;
-            border: 2px solid #eee;
-            border-radius: 8px;
+            max-width: 420px;
+            padding: 38px 34px 30px;
+            background: #ffffff;
+            border-radius: 24px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.12), 
+                        0 0 1px 1px rgba(15, 23, 42, 0.04);
+            text-align: center;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
         }
 
-        .login-container button {
-            width: 100%;
-            padding: 15px;
-            background-color: var(--shirt-hex);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-size: 1.1rem;
-            cursor: pointer;
+        /* شعار الهيدر */
+        .brand-badge {
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 16px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+            box-shadow: 0 10px 22px rgba(2, 132, 199, 0.35);
         }
 
-        .login-container button:hover {
-            background-color: var(--primary-dark);
+        .brand-badge svg {
+            width: 32px;
+            height: 32px;
         }
 
+        .card-header h2 {
+            font-size: 22px;
+            font-weight: 800;
+            color: #0f172a;
+            margin-bottom: 6px;
+            letter-spacing: -0.3px;
+        }
+
+        .card-header p {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        /* صندوق التنبيه والأخطاء */
         #loginError {
-            color: #f44336;
-            margin-bottom: 20px;
             display: none;
+            background: #fef2f2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            border-radius: 12px;
+            padding: 11px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            text-align: right;
+            line-height: 1.5;
+            animation: fadeIn 0.2s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* حقول الإدخال */
+        .form-group {
+            margin-bottom: 18px;
+            text-align: right;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 7px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon {
+            position: absolute;
+            right: 14px;
+            color: #94a3b8;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s ease;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            height: 48px;
+            padding: 0 44px 0 16px;
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #0f172a;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .input-wrapper input:focus {
+            background: #ffffff;
+            border-color: #0284c7;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+        }
+
+        .input-wrapper input:focus + .input-icon,
+        .input-wrapper input:focus ~ .input-icon {
+            color: #0284c7;
+        }
+
+        .input-wrapper input::placeholder {
+            color: #94a3b8;
+            font-weight: 400;
+        }
+
+        /* حقل كلمة المرور مع زر إظهار/إخفاء */
+        .input-wrapper.password-wrapper input {
+            padding-left: 44px;
+        }
+
+        .toggle-password-btn {
+            position: absolute;
+            left: 10px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 8px;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s, background 0.2s;
+        }
+
+        .toggle-password-btn:hover {
+            color: #0284c7;
+            background: #f1f5f9;
+        }
+
+        /* زر الدخول */
+        .login-btn {
+            width: 100%;
+            height: 50px;
+            margin-top: 10px;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 6px 18px rgba(2, 132, 199, 0.35);
+            transition: all 0.2s ease;
+        }
+
+        .login-btn:hover {
+            box-shadow: 0 8px 22px rgba(2, 132, 199, 0.45);
+            transform: translateY(-1px);
+        }
+
+        .login-btn:active {
+            transform: translateY(0);
+            box-shadow: 0 3px 10px rgba(2, 132, 199, 0.3);
+        }
+
+        /* الفوتر السفلي للبطاقة */
+        .card-footer {
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .card-footer svg {
+            color: #10b981;
         }
     </style>
 </head>
 
 <body>
-    <div class="login-container">
-        <h2>تسجيل الدخول</h2>
+    <!-- عناصر جمالية في الخلفية -->
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+
+    <div class="login-card">
+        <!-- الشعار والهيدر -->
+        <div class="brand-badge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/>
+                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+                <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/>
+                <path d="M2 7h20"/>
+                <path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/>
+            </svg>
+        </div>
+
+        <div class="card-header">
+            <h2>تسجيل الدخول</h2>
+            <p>أهلاً بك، الرجاء إدخال بياناتك للمتابعة إلى النظام</p>
+        </div>
+
         <div id="loginError"></div>
+
         <form id="loginForm">
-            <input type="text" id="username" placeholder="اسم المستخدم" required>
-            <input type="password" id="password" placeholder="كلمة المرور" required>
-            <button type="submit">دخول</button>
+            <!-- حقل اسم المستخدم -->
+            <div class="form-group">
+                <label for="username">اسم المستخدم</label>
+                <div class="input-wrapper">
+                    <span class="input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                    </span>
+                    <input type="text" id="username" placeholder="أدخل اسم المستخدم" required autofocus autocomplete="username">
+                </div>
+            </div>
+
+            <!-- حقل كلمة المرور -->
+            <div class="form-group">
+                <label for="password">كلمة المرور</label>
+                <div class="input-wrapper password-wrapper">
+                    <span class="input-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                        </svg>
+                    </span>
+                    <input type="password" id="password" placeholder="••••••••" required autocomplete="current-password">
+                    <button type="button" class="toggle-password-btn" id="togglePasswordBtn" title="إظهار / إخفاء كلمة المرور" aria-label="تبديل إظهار كلمة المرور">
+                        <svg id="eyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- زر الدخول -->
+            <button type="submit" class="login-btn">
+                <span>دخول إلى النظام</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m12 19-7-7 7-7"/>
+                    <path d="M19 12H5"/>
+                </svg>
+            </button>
         </form>
+
+        <div class="card-footer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>
+                <path d="m9 12 2 2 4-4"/>
+            </svg>
+            <span>نظام نقاط البيع والخزينة • نظام نُمو</span>
+        </div>
     </div>
 
+    <!-- سكربت التحكم بكلمة المرور -->
+    <script>
+        const pwdInput = document.getElementById('password');
+        const toggleBtn = document.getElementById('togglePasswordBtn');
+        const eyeIcon = document.getElementById('eyeIcon');
+
+        const eyeOpenSVG = `
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+        `;
+        const eyeOffSVG = `
+            <path d="m9.88 9.88a3 3 0 1 0 4.24 4.24"/>
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/>
+            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/>
+            <line x1="2" x2="22" y1="2" y2="22"/>
+        `;
+
+        if (toggleBtn && pwdInput && eyeIcon) {
+            toggleBtn.addEventListener('click', () => {
+                const isPassword = pwdInput.type === 'password';
+                pwdInput.type = isPassword ? 'text' : 'password';
+                eyeIcon.innerHTML = isPassword ? eyeOffSVG : eyeOpenSVG;
+            });
+        }
+    </script>
     <script src="login.js"></script>
 </body>
 

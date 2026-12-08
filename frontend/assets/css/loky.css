@@ -131,6 +131,7 @@ header h1 {
 
 nav {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 10px;
     margin-top: 15px;
@@ -231,6 +232,23 @@ nav button.active {
 
 .table-container {
     overflow-x: auto;
+    overflow-y: auto;
+    max-height: 72vh;
+}
+
+/* حاوية جدول المعاملات: تمنع فيض الصفحة على الشاشات الضيقة */
+.transactions-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.view-selector {
+    flex-wrap: wrap;
+}
+
+.payment-history {
+    overflow-x: auto;
 }
 
 #priceRange {
@@ -281,35 +299,125 @@ h1 {
 .date-controls {
     display: flex;
     justify-content: center;
-    gap: 15px;
-    margin: 20px 0;
-    padding: 15px;
-    background: white;
-    border-radius: 10px;
-    box-shadow: var(--shadow);
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin: 18px auto;
+    padding: 16px 20px;
+    max-width: 720px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+.date-controls .date-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+}
+
+.date-controls .date-field > span {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #52606d;
 }
 
 .date-controls select,
-.date-controls input {
-    padding: 10px;
-    border: 2px solid #ddd;
-    border-radius: 8px;
-    font-size: 1rem;
-    background: white;
+.date-controls input[type="number"] {
+    box-sizing: border-box;
+    width: 140px;
+    height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-align: center;
+    box-shadow: none;
 }
 
-.date-controls button {
-    background: var(--primary-color);
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 8px;
+.date-controls input[type="number"] {
+    width: 110px;
+}
+
+.date-controls select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-left: 34px;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%2364748b'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: left 12px center;
     cursor: pointer;
-    font-weight: bold;
 }
 
-.date-controls button:hover {
+.date-controls select:focus,
+.date-controls input[type="number"]:focus {
+    border-color: var(--primary-color);
+    background-color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(2, 79, 72, 0.12);
+    outline: none;
+}
+
+.date-controls .date-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.date-controls .date-btn {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 42px;
+    margin: 0;
+    padding: 0 16px;
+    border: 1px solid var(--primary-color);
+    border-radius: 10px;
+    background: #ffffff;
+    color: var(--primary-color);
+    font-size: 0.9rem;
+    font-weight: 700;
+    box-shadow: none;
+    white-space: nowrap;
+}
+
+.date-controls .date-btn:hover {
+    background: rgba(2, 79, 72, 0.08);
+    color: var(--primary-color);
+    transform: none;
+    box-shadow: none;
+}
+
+.date-controls .date-btn.primary {
+    background: var(--primary-color);
+    color: #ffffff;
+}
+
+.date-controls .date-btn.primary:hover {
     background: var(--primary-dark);
+    color: #ffffff;
+}
+
+@media (max-width: 640px) {
+    .date-controls {
+        align-items: stretch;
+    }
+
+    .date-controls .date-field,
+    .date-controls .date-actions {
+        width: 100%;
+    }
+
+    .date-controls select,
+    .date-controls input[type="number"],
+    .date-controls .date-btn {
+        width: 100%;
+    }
 }
 
 #dayName {
@@ -425,14 +533,13 @@ h1 {
     background-color: #f5f5f5;
 }
 
-/* تحسينات الجدول */
+/* تحسينات الجدول المدمج لتظهر صفوف أكثر على الشاشة */
 table {
     width: 100%;
-    /* العرض الكامل */
-    margin: 15px auto;
+    margin: 10px auto;
     border-collapse: separate;
     border-spacing: 0;
-    border-radius: 10px;
+    border-radius: 8px;
     overflow: hidden;
     box-shadow: var(--shadow);
     background-color: var(--white);
@@ -440,34 +547,37 @@ table {
 
 th,
 td {
-    padding: 15px;
+    padding: 6px 10px;
     border: 1px solid #e0e0e0;
     text-align: center;
+    font-size: 0.92rem;
+    line-height: 1.3;
 }
 
 th {
     background-color: var(--shirt-hex);
     color: var(--white);
     font-weight: bold;
-    font-size: 1.2rem;
+    font-size: 0.95rem;
+    padding: 8px 10px;
     position: sticky;
     top: 0;
 }
 
 tr:nth-child(even) {
-    background-color: #f9f9f9;
+    background-color: #f9fbfd;
 }
 
 tr:hover {
-    background-color: var(--primary-light);
-    transition: background-color 0.2s ease;
+    background-color: #f0f4f9;
+    transition: background-color 0.15s ease;
 }
 
 /* Type badges */
 .type-badge {
-    padding: 4px 8px;
+    padding: 2px 8px;
     border-radius: 4px;
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: bold;
 }
 
@@ -481,11 +591,41 @@ tr:hover {
     color: white;
 }
 
-/* تحسينات حقول الإدخال */
+/* تحسينات حقول الإدخال داخل الجداول لتكون مضغوطة وأنيقة */
+table input,
+table td input {
+    width: 95%;
+    height: 32px;
+    padding: 4px 8px;
+    font-size: 0.92rem;
+    text-align: center;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+    background-color: var(--white);
+}
+
+table td input:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px rgba(12, 30, 48, 0.15);
+    outline: none;
+}
+
+table td button {
+    padding: 4px 12px !important;
+    font-size: 0.85rem !important;
+    height: 28px !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+    border-radius: 5px !important;
+}
+
+/* تحسينات حقول الإدخال العامة */
 input {
     width: 90%;
-    padding: 10px;
-    font-size: 1.1rem;
+    padding: 8px 10px;
+    font-size: 1rem;
     text-align: center;
     border: 1px solid #ddd;
     border-radius: 6px;
@@ -501,11 +641,12 @@ input:focus {
 
 .account,
 .withdraw {
-    width: 35%;
+    width: 60% !important;
     font-weight: bold;
     font-family: monospace;
-    font-size: 1.2rem;
-    padding: 8px;
+    font-size: 1rem !important;
+    padding: 4px 6px !important;
+    height: 32px !important;
 }
 
 input[type="number"] {
@@ -577,6 +718,14 @@ button:active {
     background-color: #1976D2;
 }
 
+.btn-sync {
+    background-color: #546e7a;
+}
+
+.btn-sync:hover {
+    background-color: #455a64;
+}
+
 .btn-modify {
     background-color: #FF9800;
 }
@@ -588,6 +737,7 @@ button:active {
 /* Add buttons container */
 .add-buttons {
     display: flex;
+    flex-wrap: wrap;
     gap: 15px;
     justify-content: center;
     margin: 20px 0;
@@ -618,6 +768,17 @@ button:active {
     border-radius: 8px;
 }
 
+.payment-controls select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-left: 38px;
+    background-color: #ffffff;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='16'%20height='16'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='%2364748b'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='m6%209%206%206%206-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: left 12px center;
+    cursor: pointer;
+}
+
 .payment-modification {
     border-top: 1px solid #eee;
     padding-top: 20px;
@@ -629,15 +790,126 @@ button:active {
 }
 
 /* تحسينات الملخص */
-#summary {
-    margin: 25px 0;
-    padding: 15px;
+/* ملخص الفترة المعروضة */
+.customer-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0 20px;
+}
+
+.cust-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border: 1px solid #e6edf5;
+    border-top: 3px solid transparent;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    text-align: right;
+    box-sizing: border-box;
+}
+
+.cust-stat.sales {
+    border-top-color: #0f766e;
+}
+
+.cust-stat.returns {
+    border-top-color: #dc2626;
+}
+
+.cust-stat.paid {
+    border-top-color: #2563eb;
+}
+
+.cust-stat.net {
+    border-top-color: #b45309;
+}
+
+.cust-stat-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    background: #f1f5f9;
+    color: #0f766e;
+}
+
+.cust-stat.sales .cust-stat-icon {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.cust-stat.returns .cust-stat-icon {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.cust-stat.paid .cust-stat-icon {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.cust-stat.net .cust-stat-icon {
+    background: #fffbeb;
+    color: #b45309;
+}
+
+.cust-stat-icon .ui-icon {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+}
+
+.cust-stat-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cust-stat-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.cust-stat-value {
     font-size: 1.3rem;
-    font-weight: bold;
-    background-color: var(--pants-hex);
-    border-radius: 8px;
-    color: #ffffff;
-    box-shadow: var(--shadow);
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.cust-stat-value.negative {
+    color: #b91c1c;
+}
+
+.cust-stat-value.positive {
+    color: #047857;
+}
+
+.cust-stat small {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+@media (max-width: 1000px) {
+    .customer-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .customer-summary {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* تحسينات نتائج البحث */

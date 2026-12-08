@@ -353,7 +353,7 @@ function AdminApp() {
           <div className="brand-logo">
             <ShieldCheck size={40} className="brand-icon" />
           </div>
-          <h1>لوحة إدارة علي الجداوي</h1>
+          <h1>لوحة إدارة نُمو</h1>
           <p className="login-subtitle">سجل الدخول بحساب الأدمن لإدارة المبيعات والعملاء</p>
 
           {authError && <div className="error-message">{authError}</div>}

@@ -15,6 +15,14 @@ let saveQueue = [];
 let isProcessingQueue = false;
 const SAVE_DELAY = 1000; // تأخير 1 ثانية بين عمليات الحفظ
 
+// تاريخ محلي (وليس UTC) لتجنب تسجيل العمليات في اليوم السابق بعد منتصف الليل
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 
 // إنشاء مؤشر الحفظ
 function createSaveIndicator() {
@@ -52,7 +60,7 @@ function showSaveIndicator() {
 function hideSaveIndicator(success) {
   const indicator = document.getElementById('save-indicator');
   if (indicator) {
-    indicator.textContent = success ? '✓ تم الحفظ' : '✗ فشل في الحفظ';
+    indicator.textContent = success ? 'تم الحفظ' : 'فشل في الحفظ';
     indicator.style.backgroundColor = success ? '#4CAF50' : '#F44336';
 
     if (saveIndicatorTimeout) {
@@ -367,8 +375,9 @@ ipcRenderer.on('search-results', (event, rows) => {
 function clearSearch() {
   document.getElementById('searchItem').value = '';
   document.getElementById('searchNotes').value = '';
-  document.getElementById('filterYear').value = '';
-  document.getElementById('filterMonth').value = '';
+  const today = new Date();
+  document.getElementById('filterYear').value = today.getFullYear();
+  document.getElementById('filterMonth').value = today.getMonth() + 1;
   document.getElementById('filterDay').value = '';
   document.getElementById('searchResults').innerHTML = '';
 }
@@ -385,7 +394,7 @@ function updateDayName() {
 function setTodayDate() {
   const datePicker = document.getElementById('datePicker');
   if (datePicker) {
-    datePicker.value = new Date().toISOString().split('T')[0];
+    datePicker.value = getLocalDateString();
     loadDataByDate();
   }
 }
@@ -578,7 +587,7 @@ async function deleteAllData() {
   if (!result) return;
 
   if (result.extra !== 'مسح كل البيانات') {
-    showNotification("❌ عبارة التأكيد غير صحيحة", "danger");
+    showNotification("عبارة التأكيد غير صحيحة", "danger");
     return;
   }
 
@@ -587,7 +596,7 @@ async function deleteAllData() {
     showNotification('تم حذف جميع البيانات بنجاح', 'success');
     loadDataByDate();
   } else {
-    showNotification('❌ فشل: ' + resultDelete.error, 'danger');
+    showNotification('فشل: ' + resultDelete.error, 'danger');
   }
 }
 
@@ -724,7 +733,7 @@ async function checkLowStockNotification() {
     const lowStockProducts = await ipcRenderer.invoke('get-low-stock-products');
 
     if (lowStockProducts.length > 0) {
-      showNotification(`⚠️ هناك ${lowStockProducts.length} منتجات وصلت للحد الأدنى من المخزون!`, "warning");
+      showNotification(`هناك ${lowStockProducts.length} منتجات وصلت للحد الأدنى من المخزون!`, "warning");
     }
 
     // تحديث شارة الجرس
@@ -841,7 +850,7 @@ async function loadAlertsPage() {
     table.innerHTML = '';
 
     if (lowStockProducts.length === 0) {
-      table.innerHTML = `<tr><td colspan="5">✅ لا توجد منتجات في حالة حرجة</td></tr>`;
+      table.innerHTML = `<tr><td colspan="5">لا توجد منتجات في حالة حرجة</td></tr>`;
       return;
     }
 
@@ -871,7 +880,7 @@ async function editProductInAlerts(productId) {
   try {
     const product = await ipcRenderer.invoke('get-product-by-id', parseInt(productId));
     if (!product) {
-      showNotification('❌ المنتج غير موجود', 'error');
+      showNotification('المنتج غير موجود', 'error');
       return;
     }
 
@@ -890,7 +899,7 @@ async function editProductInAlerts(productId) {
     document.getElementById('editAlertModal').classList.remove('hidden');
   } catch (err) {
     console.error('Error loading product:', err);
-    showNotification('❌ خطأ في تحميل المنتج', 'error');
+    showNotification('خطأ في تحميل المنتج', 'error');
   }
 }
 
@@ -930,13 +939,13 @@ function setupAlertEditForm() {
       if (result.success) {
         closeAlertEditModal();
         loadAlertsPage(); // إعادة تحميل القائمة
-        showNotification('✅ تم تحديث المنتج بنجاح', 'success');
+        showNotification('تم تحديث المنتج بنجاح', 'success');
       } else {
-        showNotification('❌ فشل في تحديث المنتج', 'error');
+        showNotification('فشل في تحديث المنتج', 'error');
       }
     } catch (err) {
       console.error('Error updating product:', err);
-      showNotification('❌ خطأ: ' + (err.message || err), 'error');
+      showNotification('خطأ: ' + (err.message || err), 'error');
     }
   });
 }
@@ -958,32 +967,18 @@ function highlightActiveNavButton() {
   }
 }
 
-function adjustDatePickerPosition() {
-  const datePicker = document.getElementById('datePicker');
-  if (!datePicker) return;
-
-  // وضعه في الزاوية اليمنى مع تباعد مناسب
-  datePicker.style.position = 'absolute';
-  datePicker.style.top = '100px';
-  datePicker.style.right = '20px';
-  datePicker.style.left = 'auto'; // إلغاء الموضع الأيسر إذا كان موجوداً
-  datePicker.style.width = '160px';
-  datePicker.style.fontSize = '0.9rem';
-  datePicker.style.padding = '6px';
-}
-
 // عند تحميل أي صفحة
 window.onload = () => {
   const today = new Date();
   const datePicker = document.getElementById('datePicker');
   if (datePicker) {
-    datePicker.value = today.toISOString().split('T')[0];
+    datePicker.value = getLocalDateString();
   }
 
-  // فلترة التاريخ في البحث
+  // فلترة التاريخ في البحث - تعيين السنة والشهر الحاليين تلقائياً
   if (document.getElementById('filterYear')) {
-    document.getElementById('filterYear').value = '';
-    document.getElementById('filterMonth').value = '';
+    document.getElementById('filterYear').value = today.getFullYear();
+    document.getElementById('filterMonth').value = today.getMonth() + 1;
     document.getElementById('filterDay').value = '';
   }
 
@@ -1002,8 +997,6 @@ window.onload = () => {
     loadDataByDate();
     createSaveIndicator();
   }
-
-  adjustDatePickerPosition();
 
 
   // تحديث شارة الإشعارات في النافبار
@@ -1041,24 +1034,30 @@ if (!connectionStatus) {
 ipcRenderer.on('connection-status', (event, { online }) => {
   if (connectionStatus) {
     if (online) {
-      connectionStatus.textContent = '🟢 متصل';
+      connectionStatus.textContent = 'متصل';
       connectionStatus.className = 'connection-status online';
     } else {
-      connectionStatus.textContent = '🔴 غير متصل';
+      connectionStatus.textContent = 'غير متصل';
       connectionStatus.className = 'connection-status offline';
     }
   }
 });
 
 // زر الصعود للأعلى
-document.getElementById("scrollTopBtn").addEventListener("click", () => {
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
+const scrollTopBtn = document.getElementById('scrollTopBtn');
+if (scrollTopBtn) {
+  scrollTopBtn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
 
 // زر النزول لأسفل
-document.getElementById("scrollBottomBtn").addEventListener("click", () => {
-  window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-});
+const scrollBottomBtn = document.getElementById('scrollBottomBtn');
+if (scrollBottomBtn) {
+  scrollBottomBtn.addEventListener('click', () => {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  });
+}
 
 // بوكس الاستلام
 function toggleReceptionModal() {
@@ -1073,7 +1072,7 @@ function toggleReceptionModal() {
     document.getElementById('faultExtra').value = '';
     document.getElementById('devicePassword').value = '';
     // تاريخ اليوم تلقائياً
-    document.getElementById('receiveDate').value = new Date().toISOString().split('T')[0];
+    document.getElementById('receiveDate').value = getLocalDateString();
   }
 }
 

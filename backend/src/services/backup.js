@@ -17,20 +17,37 @@ class BackupManager {
     }
   }
 
-  // عمل نسخة احتياطية آمنة مع دعم WAL
+  // عمل نسخة احتياطية متسقة باستخدام VACUUM INTO
   async performBackup() {
     try {
-      // 1. تفريغ الـ WAL إلى الملف الرئيسي قبل النسخ
-      if (this.db) {
-        await this.db.run('PRAGMA wal_checkpoint(PASSIVE)');
-      }
-
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const backupFile = path.join(this.backupDir, `backup-${timestamp}.db`);
-      const src = dbPath;
 
-      await fs.promises.copyFile(src, backupFile);
+      // VACUUM INTO ينتج نسخة متسقة حتى مع وجود WAL، بعكس نسخ الملف مباشرة
+      await fs.promises.rm(backupFile, { force: true });
+      const escapedPath = backupFile.replace(/'/g, "''");
+      if (this.db) {
+        await this.db.run(`VACUUM INTO '${escapedPath}'`);
+      } else {
+        await fs.promises.copyFile(dbPath, backupFile);
+      }
+
       console.log('✅ Backup created successfully:', backupFile);
+
+      // الاحتفاظ بآخر 30 نسخة فقط
+      try {
+        const files = (await fs.promises.readdir(this.backupDir))
+          .filter((name) => name.startsWith('backup-') && name.endsWith('.db'))
+          .sort();
+
+        const toDelete = files.slice(0, Math.max(0, files.length - 30));
+        for (const name of toDelete) {
+          await fs.promises.rm(path.join(this.backupDir, name), { force: true });
+        }
+      } catch (_) {
+        // تنظيف النسخ القديمة ليس حرجاً
+      }
+
       return backupFile;
     } catch (err) {
       console.error('❌ Error creating backup:', err);
@@ -38,11 +55,25 @@ class BackupManager {
     }
   }
 
-  // استعادة نسخة احتياطية
+  // استعادة نسخة احتياطية (تُغلق قاعدة البيانات أولاً لتجنب التلف)
   async restoreBackup(filePath) {
     try {
-      const dest = dbPath;
-      await fs.promises.copyFile(filePath, dest);
+      if (!filePath || !fs.existsSync(filePath)) {
+        throw new Error('ملف النسخة الاحتياطية غير موجود');
+      }
+
+      if (this.db) {
+        try {
+          await this.db.close();
+        } catch (_) {
+          // قد تكون القاعدة مغلقة بالفعل
+        }
+      }
+
+      await fs.promises.rm(`${dbPath}-wal`, { force: true });
+      await fs.promises.rm(`${dbPath}-shm`, { force: true });
+      await fs.promises.copyFile(filePath, dbPath);
+
       console.log('✅ Backup restored successfully from:', filePath);
       return true;
     } catch (err) {

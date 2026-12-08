@@ -2,6 +2,13 @@
 
 const { ipcRenderer } = require('electron');
 
+function getLocalDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 // إضافة عميل
 document.getElementById('customerForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -10,7 +17,7 @@ document.getElementById('customerForm').addEventListener('submit', (e) => {
     name: document.getElementById('customerName').value,
     phone: document.getElementById('customerPhone').value,
     notes: '', // ملاحظات تم إزالتها من الواجهة
-    date: new Date().toISOString().split('T')[0]
+    date: getLocalDateString()
   };
 
   ipcRenderer.send('add-customer', customer);
@@ -19,11 +26,11 @@ document.getElementById('customerForm').addEventListener('submit', (e) => {
 // تأكيد إضافة العميل
 ipcRenderer.on('customer-added', (event, result) => {
   if (result.success) {
-    showNotification('✅ تم إضافة العميل بنجاح');
+    showNotification('تم إضافة العميل بنجاح');
     document.getElementById('customerForm').reset();
     loadCustomers();
   } else {
-    showNotification('❌ فشل: ' + result.error);
+    showNotification('فشل: ' + result.error);
   }
 });
 
@@ -66,7 +73,7 @@ async function deleteCustomer(id, name) {
   if (!result) return;
 
   if (result.extra !== name) {
-    showNotification('❌ اسم العميل غير متطابق بصورة صحيحة', 'error');
+    showNotification('اسم العميل غير متطابق بصورة صحيحة', 'error');
     return;
   }
 
@@ -77,20 +84,20 @@ async function deleteCustomer(id, name) {
   });
 
   if (deleteResult.success) {
-    showNotification('✅ تم حذف العميل بنجاح');
+    showNotification('تم حذف العميل بنجاح');
     loadCustomers();
   } else {
-    showNotification('❌ فشل: ' + deleteResult.error, 'error');
+    showNotification('فشل: ' + deleteResult.error, 'error');
   }
 }
 
 // معالج حذف العميل
 ipcRenderer.on('customer-deleted', (event, result) => {
   if (result.success) {
-    showNotification('✅ تم حذف العميل بنجاح');
+    showNotification('تم حذف العميل بنجاح');
     loadCustomers();
   } else {
-    showNotification('❌ فشل في حذف العميل: ' + result.error);
+    showNotification('فشل في حذف العميل: ' + result.error);
   }
 });
 
@@ -109,59 +116,41 @@ ipcRenderer.on('customers-data', async (event, { customers }) => {
   customers.sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
   let counter = 1;
-  for (const customer of customers) {
-    try {
-      // احصل على الرصيد الكلي للعميل
-      const totalBalance = await ipcRenderer.invoke('get-customer-total-balance', customer.id);
+  customers.forEach((customer) => {
+    // الرصيد يأتي محسوباً من الخادم في نفس الاستعلام (بدون طلب لكل عميل)
+    const totalBalance = Number(customer.total_balance) || 0;
 
-      const row = document.createElement('tr');
-      row.style.cursor = 'pointer';
-      row.innerHTML = `
-        <td>${counter++} <small style="color:#888; font-size: 0.8em;">(ID: ${customer.id})</small></td>
-        <td class="customer-name">${customer.name}</td>
-        <td>${customer.phone || 'غير محدد'}</td>
-        <td>${customer.date}</td>
-        <td class="${totalBalance > 0 ? 'text-danger' : ''}">
-          ${Number(totalBalance).toFixed(2)} ج
-        </td>
-        <td class="customer-actions">
-          <button onclick="openCustomerAccount(${customer.id})" class="btn-primary btn-small">
-            فتح
-          </button>
-          <button onclick='openEditCustomer(${JSON.stringify(customer)})' class="btn-small">
-            ✏️
-          </button>
-          <button onclick="deleteCustomer(${customer.id}, '${customer.name.replace(/'/g, "\\'")}')" class="btn-small btn-danger">
-            🗑
-          </button>
-        </td>
-      `;
+    const row = document.createElement('tr');
+    row.style.cursor = 'pointer';
+    row.innerHTML = `
+      <td>${counter++} <small style="color:#888; font-size: 0.8em;">(ID: ${customer.id})</small></td>
+      <td class="customer-name">${customer.name}</td>
+      <td>${customer.phone || 'غير محدد'}</td>
+      <td>${customer.date}</td>
+      <td class="${totalBalance > 0 ? 'text-danger' : ''}">
+        ${Number(totalBalance).toFixed(2)} ج
+      </td>
+      <td class="customer-actions">
+        <button onclick="openCustomerAccount(${customer.id})" class="btn-primary btn-small">
+          فتح
+        </button>
+        <button onclick='openEditCustomer(${JSON.stringify(customer)})' class="btn-small">
+          <svg class="ui-icon only"><use href="#i-pencil"></use></svg>
+        </button>
+        <button onclick="deleteCustomer(${customer.id}, '${customer.name.replace(/'/g, "\\'")}')" class="btn-small btn-danger">
+          <svg class="ui-icon only"><use href="#i-trash"></use></svg>
+        </button>
+      </td>
+    `;
 
-      row.addEventListener('click', (e) => {
-        if (!e.target.matches('button')) {
-          openCustomerAccount(customer.id);
-        }
-      });
+    row.addEventListener('click', (e) => {
+      if (!e.target.matches('button')) {
+        openCustomerAccount(customer.id);
+      }
+    });
 
-      tbody.appendChild(row);
-    } catch (err) {
-      console.error('Error loading customer balance:', err);
-      const row = document.createElement('tr');
-      row.innerHTML = `
-        <td>${counter++} <small style="color:#888; font-size: 0.8em;">(ID: ${customer.id})</small></td>
-        <td class="customer-name">${customer.name}</td>
-        <td>${customer.phone || 'غير محدد'}</td>
-        <td>${customer.date}</td>
-        <td>جاري التحميل...</td>
-        <td class="customer-actions">
-          <button onclick="openCustomerAccount(${customer.id})" class="btn-primary btn-small">
-            فتح
-          </button>
-        </td>
-      `;
-      tbody.appendChild(row);
-    }
-  }
+    tbody.appendChild(row);
+  });
 });
 
 // فتح حساب العميل
@@ -175,16 +164,16 @@ async function forceSyncCustomer(id) {
   if (!confirmed) return;
 
   try {
-    showNotification('⏳ جاري تحضير البيانات للمزامنة...', 'info');
+    showNotification('جاري تحضير البيانات للمزامنة...', 'info');
     const result = await ipcRenderer.invoke('force-sync-customer', id);
     if (result.success) {
-      showNotification('🚀 بدأت المزامنة الشاملة بنجاح - يرجى مراقبة شريط التحميل', 'success');
+      showNotification('بدأت المزامنة الشاملة بنجاح - يرجى مراقبة شريط التحميل', 'success');
     } else {
-      showNotification('❌ فشل تحضير البيانات: ' + result.error, 'danger');
+      showNotification('فشل تحضير البيانات: ' + result.error, 'danger');
     }
   } catch (err) {
     console.error('Force sync error:', err);
-    showNotification('❌ حدث خطأ أثناء طلب المزامنة', 'danger');
+    showNotification('حدث خطأ أثناء طلب المزامنة', 'danger');
   }
 }
 
@@ -196,36 +185,36 @@ async function pullFromSupabase() {
   if (!confirmed) return;
 
   try {
-    showNotification('⏳ جاري جلب البيانات من السحابة...', 'info');
+    showNotification('جاري جلب البيانات من السحابة...', 'info');
     const result = await ipcRenderer.invoke('pull-from-supabase');
     if (result.success) {
       const summary = Object.entries(result.stats).map(([t, n]) => `${t}: ${n}`).join(' | ');
-      showNotification(`✅ تم جلب البيانات بنجاح (${summary})`, 'success');
+      showNotification(`تم جلب البيانات بنجاح (${summary})`, 'success');
       loadCustomers();
     } else {
-      showNotification('❌ فشل جلب البيانات: ' + result.error, 'danger');
+      showNotification('فشل جلب البيانات: ' + result.error, 'danger');
     }
   } catch (err) {
     console.error('Pull from Supabase error:', err);
-    showNotification('❌ حدث خطأ أثناء جلب البيانات', 'danger');
+    showNotification('حدث خطأ أثناء جلب البيانات', 'danger');
   }
 }
 
 async function forceSyncAllCustomers() {
-  const confirmed = await appConfirm('🚨 هل أنت متأكد من مزامنة كافة بيانات جميع العملاء (ربما يستغرق وقتاً طويلاً)؟', 'مزامنة شاملة لكافة العملاء');
+  const confirmed = await appConfirm('هل أنت متأكد من مزامنة كافة بيانات جميع العملاء (ربما يستغرق وقتاً طويلاً)؟', 'مزامنة شاملة لكافة العملاء');
   if (!confirmed) return;
 
   try {
-    showNotification('⏳ جاري تحضير بيانات كافة العملاء...', 'info');
+    showNotification('جاري تحضير بيانات كافة العملاء...', 'info');
     const result = await ipcRenderer.invoke('force-sync-all-customers');
     if (result.success) {
-      showNotification('🚀 بدأت عملية المزامنة للجميع - يرجى الانتظار والمتابعة', 'success');
+      showNotification('بدأت عملية المزامنة للجميع - يرجى الانتظار والمتابعة', 'success');
     } else {
-      showNotification('❌ فشل تحضير البيانات الشاملة: ' + result.error, 'danger');
+      showNotification('فشل تحضير البيانات الشاملة: ' + result.error, 'danger');
     }
   } catch (err) {
     console.error('Force Sync All Error:', err);
-    showNotification('❌ حدث خطأ أثناء طلب المزامنة الشاملة', 'danger');
+    showNotification('حدث خطأ أثناء طلب المزامنة الشاملة', 'danger');
   }
 }
 
@@ -246,7 +235,7 @@ ipcRenderer.on('sync-progress', (event, { progress, message }) => {
             <div style="text-align: left; font-size: 10px; margin-top: 5px;">${progress}%</div>
         `;
   } else {
-    box.textContent = "✅ " + message;
+    box.textContent = message;
     setTimeout(() => {
       box.style.display = "none";
     }, 3000);
@@ -283,10 +272,10 @@ function saveCustomerEdit() {
 // استلام تأكيد التحديث
 ipcRenderer.on('customer-updated', (event, result) => {
   if (result.success) {
-    showNotification('✅ تم تعديل العميل بنجاح');
+    showNotification('تم تعديل العميل بنجاح');
     loadCustomers();
   } else {
-    showNotification('❌ فشل التعديل: ' + result.error);
+    showNotification('فشل التعديل: ' + result.error);
   }
 });
 
@@ -351,10 +340,10 @@ function setupConnectionStatus() {
   ipcRenderer.on('connection-status', (event, { online }) => {
     if (connectionStatus) {
       if (online) {
-        connectionStatus.textContent = '🟢 متصل';
+        connectionStatus.textContent = 'متصل';
         connectionStatus.className = 'connection-status online';
       } else {
-        connectionStatus.textContent = '🔴 غير متصل';
+        connectionStatus.textContent = 'غير متصل';
         connectionStatus.className = 'connection-status offline';
       }
     }
@@ -393,11 +382,11 @@ async function startCustomerMerge() {
 
       document.getElementById('mergeCustomerModal').style.display = 'flex';
     } else {
-      showNotification('❌ ' + result.error, 'danger');
+      showNotification('' + result.error, 'danger');
     }
   } catch (err) {
     console.error('Merge start error:', err);
-    showNotification('❌ فشل بدء عملية الدمج', 'danger');
+    showNotification('فشل بدء عملية الدمج', 'danger');
   }
 }
 
@@ -410,22 +399,22 @@ async function executeMerge(sourceId, name) {
   if (!confirmed) return;
 
   try {
-    showNotification('⏳ جاري الدمج والمزامنة...', 'info');
+    showNotification('جاري الدمج والمزامنة...', 'info');
     const result = await ipcRenderer.invoke('execute-customer-merge', {
       backupPath: currentBackupPath,
       sourceCustomerId: sourceId
     });
 
     if (result.success) {
-      showNotification('✅ تم الدمج بنجاح وجاري المزامنة مع السحاب', 'success');
+      showNotification('تم الدمج بنجاح وجاري المزامنة مع السحاب', 'success');
       closeMergeModal();
       loadCustomers();
     } else {
-      showNotification('❌ فشل الدمج: ' + result.error, 'danger');
+      showNotification('فشل الدمج: ' + result.error, 'danger');
     }
   } catch (err) {
     console.error('Merge execution error:', err);
-    showNotification('❌ خطأ أثناء عملية الدمج', 'danger');
+    showNotification('خطأ أثناء عملية الدمج', 'danger');
   }
 }
 

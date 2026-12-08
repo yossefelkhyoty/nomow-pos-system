@@ -1,5 +1,6 @@
 {
   "name": "pos-system",
+  "productName": "Nomow POS",
   "version": "1.0.0",
   "description": "نظام إدارة نقاط البيع والمحاسبة (POS System)",
   "main": "backend/src/main.js",
@@ -10,7 +11,7 @@
     "start:backend": "electron backend/src/main.js",
     "start:web": "cd web && npm start",
     "build": "electron-builder",
-    "dist": "electron-packager . \"Ali Elgdawy\" --platform=win32 --arch=x64 --out=dist --overwrite --icon=./frontend/assets/img/icon.ico --app-version=1.0.0"
+    "dist": "electron-packager . \"Nomow POS\" --platform=win32 --arch=x64 --out=dist --overwrite --icon=./frontend/assets/img/icon.ico --app-version=1.0.0"
   },
   "devDependencies": {
     "electron": "^35.7.5",
@@ -26,13 +27,25 @@
   },
   "build": {
     "appId": "com.yossef.financialtracker",
-    "productName": "Ali Elgdawy",
+    "productName": "Nomow POS",
     "directories": {
       "output": "build"
     },
     "files": [
       "**/*",
-      "!node_modules/.cache/**/*"
+      "!node_modules/.cache/**/*",
+      "!pos_system.db",
+      "!pos_system.db-*",
+      "!.env",
+      "!.env.*",
+      "!build/**",
+      "!dist/**",
+      "!web/**",
+      "!docs/**",
+      "!seed_mock_data.js",
+      "!*.log",
+      "!.git/**",
+      "!README.md"
     ],
     "win": {
       "target": "nsis"

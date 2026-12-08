@@ -4,7 +4,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>إدارة المستخدمين - علي الجداوي</title>
+    <title>إدارة المستخدمين - نظام نُمو</title>
     <link rel="stylesheet" href="../assets/css/styles.css">
     <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
@@ -27,18 +27,32 @@
 
         .user-table th,
         .user-table td {
-            padding: 12px;
+            padding: 6px 10px;
+            font-size: 0.92rem;
         }
     </style>
 </head>
 
 <body>
+    <script src="ui-icons.js"></script>
     <div id="globalNotification" class="alert hidden"></div>
     <header>
-        <h1>إدارة المستخدمين</h1>
+        <h1><span class="mohamed">إدارة المستخدمين</span></h1>
         <nav>
-            <button id="nav-home" onclick="loadPage('index.html')">الرئيسية</button>
-            <button id="nav-logout" style="background:#f44336" onclick="authIpc.send('logout')">تسجيل خروج</button>
+            <button id="nav-home" onclick="loadPage('index.html')"><svg class="ui-icon"><use href="#i-home"></use></svg>الرئيسية</button>
+            <button id="nav-products" onclick="loadPage('products.html')"><svg class="ui-icon"><use href="#i-box"></use></svg>المنتجات</button>
+            <button id="nav-customers" onclick="loadPage('customers.html')"><svg class="ui-icon"><use href="#i-users"></use></svg>العملاء</button>
+            <button id="nav-dashboard" onclick="loadPage('dashboard.html')"><svg class="ui-icon"><use href="#i-chart"></use></svg>لوحة التحكم</button>
+            <button id="nav-alerts" onclick="loadPage('alerts.html')" style="position: relative;">
+                <svg class="ui-icon"><use href="#i-bell"></use></svg>التنبيهات
+                <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px; 
+                         background: red; color: white; 
+                         border-radius: 50%; padding: 2px 6px; 
+                         font-size: 12px; display: none;">
+                </span>
+            </button>
+            <button id="nav-users" onclick="loadPage('users.html')" class="active"><svg class="ui-icon"><use href="#i-user"></use></svg>المستخدمين</button>
+            <button id="nav-logout" style="background:#f44336" onclick="logout()"><svg class="ui-icon"><use href="#i-logout"></use></svg>تسجيل خروج</button>
         </nav>
     </header>
 
@@ -46,7 +60,7 @@
         <div class="card"
             style="display: flex; justify-content: space-between; align-items: center; padding: 15px 20px;">
             <h2 style="margin: 0;">الإعدادات العامة</h2>
-            <button onclick="openChangePasswordModal()" style="background: #2196F3;">🔐 تغيير كلمة مرور الأدمن</button>
+            <button onclick="openChangePasswordModal()" style="background: #2196F3;"><svg class="ui-icon"><use href="#i-lock"></use></svg>تغيير كلمة مرور الأدمن</button>
         </div>
 
         <div class="card">
@@ -139,7 +153,7 @@
     <!-- مودال تغيير كلمة مرور الأدمن -->
     <div id="changePasswordModal" class="modal hidden">
         <div class="modal-content">
-            <h2>🔐 تغيير كلمة مرور الأدمن</h2>
+            <h2><svg class="ui-icon"><use href="#i-lock"></use></svg>تغيير كلمة مرور الأدمن</h2>
             <form id="changePasswordForm">
                 <div style="display: flex; flex-direction: column; gap: 15px; margin: 20px 0;">
                     <input type="password" id="oldPassword" placeholder="كلمة المرور الحالية" required>
