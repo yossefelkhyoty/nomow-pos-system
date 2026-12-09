@@ -14,24 +14,59 @@ async function loadUsers() {
 
         if (user.username === 'admin') {
             row.innerHTML = `
-          <td>${user.username}</td>
-          <td>مدير نظام</td>
-          <td>كامل الصلاحيات</td>
-          <td>-</td>
+          <td><strong>${user.username}</strong></td>
+          <td><span class="badge">مدير نظام</span></td>
+          <td><span class="perm-chip">كامل الصلاحيات</span></td>
+          <td><span class="na">—</span></td>
        `;
         } else {
             row.innerHTML = `
-          <td>${user.username}</td>
-          <td>مستخدم</td>
-          <td>${formatPermissions(user.permissions)}</td>
-          <td>
-            <button onclick="prepareEdit(${user.id})" class="btn-small"><svg class="ui-icon"><use href="#i-pencil"></use></svg>تعديل</button>
+          <td><strong>${user.username}</strong></td>
+          <td><span class="badge badge-neutral">مستخدم</span></td>
+          <td>${permissionChips(user.permissions)}</td>
+          <td class="user-actions">
+            <button onclick="prepareEdit(${user.id})" class="btn-soft btn-small"><svg class="ui-icon"><use href="#i-pencil"></use></svg>تعديل</button>
             <button onclick="deleteUser(${user.id}, '${user.username}')" class="danger btn-small"><svg class="ui-icon"><use href="#i-trash"></use></svg>حذف</button>
           </td>
        `;
         }
         tbody.appendChild(row);
     });
+
+    if (users.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="no-customers">لا يوجد مستخدمون بعد</td></tr>';
+    }
+}
+
+const PERMISSION_LABELS = {
+    page_index: 'الرئيسية',
+    page_products: 'المنتجات',
+    page_customers: 'العملاء',
+    page_dashboard: 'لوحة التحكم',
+    page_alerts: 'التنبيهات',
+    add_index: 'إضافة: الرئيسية',
+    add_products: 'إضافة: المنتجات',
+    add_customers: 'إضافة: العملاء',
+    delete_index: 'حذف: الرئيسية',
+    delete_products: 'حذف: المنتجات',
+    delete_customers: 'حذف: العملاء'
+};
+
+function permissionChips(perms) {
+    if (!perms || perms.length === 0) {
+        return '<span class="perm-chip muted">لا يوجد</span>';
+    }
+    if (perms.includes('full_access')) {
+        return '<span class="perm-chip">كامل الصلاحيات</span>';
+    }
+
+    const chips = perms
+        .filter(p => PERMISSION_LABELS[p])
+        .map(p => `<span class="perm-chip">${PERMISSION_LABELS[p]}</span>`);
+
+    return chips.length
+        ? `<div class="perm-chips">${chips.join('')}</div>`
+        : '<span class="perm-chip muted">دخول صامت</span>';
 }
 
 function formatPermissions(perms) {
@@ -73,7 +108,7 @@ function prepareEdit(userId) {
     const allChecked = Array.from(checkboxes).every(cb => cb.checked);
     document.getElementById('selectAllPerms').checked = allChecked || (user.permissions && user.permissions.includes('full_access'));
 
-    document.getElementById('submitBtn').textContent = 'حفظ التعديلات';
+    document.getElementById('submitBtn').innerHTML = '<svg class="ui-icon"><use href="#i-save"></use></svg>حفظ التعديلات';
     document.getElementById('cancelEditBtn').classList.remove('hidden');
 
     // الانتقال للنموذج
@@ -86,7 +121,7 @@ function resetForm() {
     document.getElementById('userForm').reset();
     document.getElementById('password').placeholder = 'كلمة المرور';
     document.getElementById('password').required = true;
-    document.getElementById('submitBtn').textContent = 'إضافة مستخدم';
+    document.getElementById('submitBtn').innerHTML = '<svg class="ui-icon"><use href="#i-plus"></use></svg>إضافة مستخدم';
     document.getElementById('cancelEditBtn').classList.add('hidden');
     document.getElementById('selectAllPerms').checked = false;
 }

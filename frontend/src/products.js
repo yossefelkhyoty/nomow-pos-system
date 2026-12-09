@@ -47,13 +47,6 @@ function productCountLabel(count) {
   return `${formatInt(count)} منتج`;
 }
 
-function lowStockMessage(count) {
-  if (count === 1) return 'منتج واحد وصل للحد الأدنى من المخزون';
-  if (count === 2) return 'منتجان وصلا للحد الأدنى من المخزون';
-  if (count >= 3 && count <= 10) return `${formatInt(count)} منتجات وصلت للحد الأدنى من المخزون`;
-  return `${formatInt(count)} منتج وصل للحد الأدنى من المخزون`;
-}
-
 function isLowStock(product) {
   return (Number(product.quantity) || 0) <= (Number(product.min_quantity) || 0);
 }
@@ -401,20 +394,10 @@ function renderFilteredProducts(filteredProducts) {
   updateResultsCount(filteredProducts.length);
 }
 
-// ✅ عرض تحذير لو في مخزون قليل
+// ✅ تحديث مؤشرات المخزون المنخفض (بدون شريط إشعارات متكرر)
 function checkLowStock() {
   const lowStockProducts = products.filter(isLowStock);
-  const alert = document.getElementById('lowStockAlert');
-  const alertText = document.getElementById('lowStockAlertText');
   const badgeCount = document.getElementById('lowStockCount');
-
-  if (alertText) {
-    alertText.textContent = lowStockMessage(lowStockProducts.length);
-  }
-
-  if (alert) {
-    alert.classList.toggle('hidden', lowStockProducts.length === 0);
-  }
 
   if (badgeCount) {
     badgeCount.textContent = formatInt(lowStockProducts.length);

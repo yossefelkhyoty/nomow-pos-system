@@ -82,7 +82,7 @@ function createSaveIndicator() {
         border-radius: 4px;
         z-index: 1000;
         display: none;
-        font-family: 'Tajawal', sans-serif;
+        font-family: var(--nm-font, 'IBM Plex Sans Arabic', sans-serif);
         transition: opacity 0.3s ease;
     `;
     document.body.appendChild(indicator);

@@ -4,9 +4,10 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>إدارة العملاء - نظام نُمو</title>
   <link rel="stylesheet" href="../assets/css/loky.css">
-  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/theme.css">
 </head>
 
 <body>
@@ -14,7 +15,7 @@
   <div id="globalNotification" class="notification-box"></div>
   <div id="connection-status" class="connection-status"></div>
   <header>
-    <h1><span class="mohamed">العملاء </span></h1>
+    <h1><span class="mohamed">العملاء</span></h1>
     <nav>
       <button id="nav-home" onclick="loadPage('index.html')"><svg class="ui-icon"><use href="#i-home"></use></svg>الرئيسية</button>
       <button id="nav-products" onclick="loadPage('products.html')"><svg class="ui-icon"><use href="#i-box"></use></svg>المنتجات</button>
@@ -22,55 +23,67 @@
       <button id="nav-dashboard" onclick="loadPage('dashboard.html')"><svg class="ui-icon"><use href="#i-chart"></use></svg>لوحة التحكم</button>
       <button id="nav-alerts" onclick="loadPage('alerts.html')" style="position: relative;">
         <svg class="ui-icon"><use href="#i-bell"></use></svg>التنبيهات
-        <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px; 
-                 background: red; color: white; 
-                 border-radius: 50%; padding: 2px 6px; 
-                 font-size: 12px; display: none;">
-        </span>
+        <span id="notificationBadge"></span>
       </button>
     </nav>
-
   </header>
 
-  <div class="container">
+  <div class="container customers-layout">
     <!-- إضافة عميل جديد -->
-    <div class="card">
-      <h2>إضافة عميل جديد</h2>
+    <aside class="card customer-form">
+      <div class="section-head">
+        <div>
+          <h2><svg class="icon"><use href="#i-user"></use></svg>إضافة عميل جديد</h2>
+          <p class="sub">أدخل اسم العميل ورقم هاتفه ثم احفظ.</p>
+        </div>
+      </div>
+
       <form id="customerForm">
-        <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 15px;">
-          <div style="display: flex; flex-direction: column; gap: 5px;">
-            <label style="font-weight: bold; color: var(--shirt-hex); text-align: right;">اسم العميل:</label>
-            <input type="text" id="customerName" placeholder="" required
-              style="width: 100%; border: 2px solid #ddd; padding: 12px;">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="customerName">اسم العميل <span class="req">*</span></label>
+            <input type="text" id="customerName" placeholder="مثال: محمد أحمد" autocomplete="off" required>
           </div>
-          <div style="display: flex; flex-direction: column; gap: 5px;">
-            <label style="font-weight: bold; color: var(--shirt-hex); text-align: right;">رقم التليفون:</label>
-            <input type="text" id="customerPhone" placeholder=""
-              style="width: 100%; border: 2px solid #ddd; padding: 12px;">
+          <div class="form-field">
+            <label for="customerPhone">رقم التليفون</label>
+            <input type="text" id="customerPhone" placeholder="مثال: 01000000000" inputmode="tel" autocomplete="off">
           </div>
         </div>
-        <div style="display: flex; gap: 10px; margin-top: 10px;">
-          <button type="submit" style="flex: 1; margin: 0; padding: 12px;">إضافة عميل</button>
-          <button type="button" onclick="forceSyncAllCustomers()"
-            style="flex: 1.5; margin: 0; background-color: #4CAF50; padding: 12px;"><svg class="ui-icon"><use href="#i-refresh"></use></svg>مزامنة كافة العملاء
-            للسحابة</button>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">
+            <svg class="ui-icon"><use href="#i-plus"></use></svg>إضافة عميل
+          </button>
+          <button type="button" class="btn btn-success" onclick="forceSyncAllCustomers()">
+            <svg class="ui-icon"><use href="#i-refresh"></use></svg>مزامنة كافة العملاء
+          </button>
         </div>
       </form>
-    </div>
+    </aside>
 
-    <!-- البحث عن العملاء -->
-    <div class="card">
-      <h2>بحث عن عميل</h2>
+    <!-- قائمة العملاء -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2><svg class="icon"><use href="#i-users"></use></svg>قائمة العملاء</h2>
+          <p class="sub">ابحث بالاسم أو رقم الهاتف، واضغط على أي عميل لفتح حسابه.</p>
+        </div>
+        <span class="badge badge-neutral" id="customersCount">0 عميل</span>
+      </div>
+
       <div class="search-controls">
         <input type="text" id="searchCustomers" placeholder="بحث بالاسم" oninput="searchCustomers()">
         <input type="text" id="searchCustomerPhone" placeholder="بحث برقم الهاتف" oninput="searchCustomersByPhone()">
-        <button onclick="clearSearch()">مسح البحث</button>
+        <button type="button" class="btn-ghost" onclick="clearSearch()">
+          <svg class="ui-icon"><use href="#i-x"></use></svg>مسح البحث
+        </button>
       </div>
+
       <div class="table-container">
         <table>
           <thead>
             <tr>
-              <th>#</th> <!-- الرقم المسلسل -->
+              <th>#</th>
               <th>الاسم</th>
               <th>رقم الهاتف</th>
               <th>التاريخ</th>
@@ -81,30 +94,32 @@
           <tbody id="customersTableBody"></tbody>
         </table>
       </div>
-    </div>
+    </section>
   </div>
 
   <!-- نافذة تعديل العميل -->
   <div id="editCustomerModal" class="modal" style="display:none;">
     <div class="modal-content">
-      <h2>تعديل بيانات العميل</h2>
+      <h2><svg class="ui-icon"><use href="#i-pencil"></use></svg>تعديل بيانات العميل</h2>
       <input type="hidden" id="editCustomerId">
+      <label for="editCustomerName">اسم العميل</label>
       <input type="text" id="editCustomerName" placeholder="اسم العميل">
+      <label for="editCustomerPhone">رقم الهاتف</label>
       <input type="text" id="editCustomerPhone" placeholder="رقم الهاتف">
+      <label for="editCustomerNotes">ملاحظات</label>
       <input type="text" id="editCustomerNotes" placeholder="ملاحظات">
       <div class="modal-actions">
-        <button onclick="saveCustomerEdit()"><svg class="ui-icon"><use href="#i-save"></use></svg>حفظ</button>
-        <button onclick="closeEditModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
+        <button type="button" class="btn btn-primary" onclick="saveCustomerEdit()"><svg class="ui-icon"><use href="#i-save"></use></svg>حفظ</button>
+        <button type="button" class="btn-ghost" onclick="closeEditModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
       </div>
     </div>
   </div>
 
-
   <!-- نافذة دمج العميل من نسخة احتياطية -->
   <div id="mergeCustomerModal" class="modal" style="display:none;">
-    <div class="modal-content" style="max-width: 90%; width: 1000px;">
-      <h2>اختر العميل المراد استيراده</h2>
-      <p id="backupPathDisplay" style="font-size: 12px; color: #666;"></p>
+    <div class="modal-content" style="max-width: 92%; width: 1000px;">
+      <h2><svg class="ui-icon"><use href="#i-users"></use></svg>اختر العميل المراد استيراده</h2>
+      <p id="backupPathDisplay" style="font-size: 12px; color: var(--nm-muted);"></p>
       <div class="table-container" style="max-height: 450px; overflow-y: auto;">
         <table>
           <thead>
@@ -120,11 +135,10 @@
         </table>
       </div>
       <div class="modal-actions">
-        <button onclick="closeMergeModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
+        <button type="button" class="btn-ghost" onclick="closeMergeModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
       </div>
     </div>
   </div>
-
 
   <script src="auth-check.js"></script>
   <script src="custom-dialog.js"></script>

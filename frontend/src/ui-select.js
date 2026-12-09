@@ -17,7 +17,7 @@
       border: 1px solid #e2e8f0;
       border-radius: 12px;
       box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
-      font-family: 'Tajawal', Arial, sans-serif;
+      font-family: var(--nm-font, 'IBM Plex Sans Arabic', sans-serif);
       animation: uiSelectIn 0.14s ease-out;
     }
     @keyframes uiSelectIn {

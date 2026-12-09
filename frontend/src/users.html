@@ -4,33 +4,10 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>إدارة المستخدمين - نظام نُمو</title>
     <link rel="stylesheet" href="../assets/css/styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
-    <style>
-        .perm-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 15px;
-            margin: 15px 0;
-            justify-content: center;
-            background: #f9f9f9;
-            padding: 15px;
-            border-radius: 8px;
-        }
-
-        .perm-item {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .user-table th,
-        .user-table td {
-            padding: 6px 10px;
-            font-size: 0.92rem;
-        }
-    </style>
+    <link rel="stylesheet" href="../assets/css/theme.css">
 </head>
 
 <body>
@@ -45,46 +22,58 @@
             <button id="nav-dashboard" onclick="loadPage('dashboard.html')"><svg class="ui-icon"><use href="#i-chart"></use></svg>لوحة التحكم</button>
             <button id="nav-alerts" onclick="loadPage('alerts.html')" style="position: relative;">
                 <svg class="ui-icon"><use href="#i-bell"></use></svg>التنبيهات
-                <span id="notificationBadge" style="position: absolute; top: -5px; right: -5px; 
-                         background: red; color: white; 
-                         border-radius: 50%; padding: 2px 6px; 
-                         font-size: 12px; display: none;">
-                </span>
+                <span id="notificationBadge"></span>
             </button>
             <button id="nav-users" onclick="loadPage('users.html')" class="active"><svg class="ui-icon"><use href="#i-user"></use></svg>المستخدمين</button>
-            <button id="nav-logout" style="background:#f44336" onclick="logout()"><svg class="ui-icon"><use href="#i-logout"></use></svg>تسجيل خروج</button>
+            <button id="nav-logout" onclick="logout()"><svg class="ui-icon"><use href="#i-logout"></use></svg>تسجيل خروج</button>
         </nav>
     </header>
 
-    <div class="container">
-        <div class="card"
-            style="display: flex; justify-content: space-between; align-items: center; padding: 15px 20px;">
-            <h2 style="margin: 0;">الإعدادات العامة</h2>
-            <button onclick="openChangePasswordModal()" style="background: #2196F3;"><svg class="ui-icon"><use href="#i-lock"></use></svg>تغيير كلمة مرور الأدمن</button>
-        </div>
+    <div class="container users-stack">
+        <section class="card settings-bar">
+            <div>
+                <h2><svg class="icon"><use href="#i-lock"></use></svg>الإعدادات العامة</h2>
+                <p class="sub">حماية حساب المدير وإدارة بيانات الدخول.</p>
+            </div>
+            <button type="button" class="btn btn-soft" onclick="openChangePasswordModal()">
+                <svg class="ui-icon"><use href="#i-lock"></use></svg>تغيير كلمة مرور الأدمن
+            </button>
+        </section>
 
-        <div class="card">
-            <h2 id="formTitle">إضافة مستخدم جديد</h2>
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2 id="formTitle">إضافة مستخدم جديد</h2>
+                    <p class="sub">حدّد بيانات الدخول والصلاحيات المسموح بها لهذا المستخدم.</p>
+                </div>
+            </div>
+
             <form id="userForm">
                 <input type="hidden" id="editUserId">
-                <div class="form-row">
-                    <input type="text" id="username" placeholder="اسم المستخدم" required>
-                    <input type="password" id="password" placeholder="كلمة المرور" required>
+                <div class="users-form-grid">
+                    <div class="form-field">
+                        <label for="username">اسم المستخدم <span class="req">*</span></label>
+                        <input type="text" id="username" placeholder="مثال: user1" autocomplete="off" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="password">كلمة المرور <span class="req">*</span></label>
+                        <input type="password" id="password" placeholder="كلمة المرور" autocomplete="new-password" required>
+                    </div>
                 </div>
 
-                <h3 style="margin-top: 20px;">الصلاحيات:</h3>
-                <div style="margin-bottom: 15px; text-align: right;">
-                    <label style="font-weight: bold; color: var(--shirt-hex); cursor: pointer;">
-                        <input type="checkbox" id="selectAllPerms" onchange="toggleAllPermissions(this.checked)"> تحديد
-                        الكل (كامل الصلاحيات)
+                <div class="perms-head">
+                    <h3>الصلاحيات</h3>
+                    <label class="select-all" for="selectAllPerms">
+                        <input type="checkbox" id="selectAllPerms" onchange="toggleAllPermissions(this.checked)">
+                        تحديد الكل (كامل الصلاحيات)
                     </label>
                 </div>
 
                 <div class="table-container">
-                    <table class="perm-table" style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                    <table class="perm-table">
                         <thead>
-                            <tr style="background: #eee;">
-                                <th style="text-align: right; padding: 10px;">الصفحة / القسم</th>
+                            <tr>
+                                <th>الصفحة / القسم</th>
                                 <th>دخول</th>
                                 <th>إضافة</th>
                                 <th>حذف</th>
@@ -92,48 +81,57 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="text-align: right; padding: 10px; font-weight: bold;">الرئيسية</td>
-                                <td><input type="checkbox" value="page_index" class="perm-check"></td>
-                                <td><input type="checkbox" value="add_index" class="perm-check"></td>
-                                <td><input type="checkbox" value="delete_index" class="perm-check"></td>
+                                <td>الرئيسية</td>
+                                <td><input type="checkbox" value="page_index" class="perm-check" aria-label="دخول الرئيسية"></td>
+                                <td><input type="checkbox" value="add_index" class="perm-check" aria-label="إضافة الرئيسية"></td>
+                                <td><input type="checkbox" value="delete_index" class="perm-check" aria-label="حذف الرئيسية"></td>
                             </tr>
                             <tr>
-                                <td style="text-align: right; padding: 10px; font-weight: bold;">المنتجات</td>
-                                <td><input type="checkbox" value="page_products" class="perm-check"></td>
-                                <td><input type="checkbox" value="add_products" class="perm-check"></td>
-                                <td><input type="checkbox" value="delete_products" class="perm-check"></td>
+                                <td>المنتجات</td>
+                                <td><input type="checkbox" value="page_products" class="perm-check" aria-label="دخول المنتجات"></td>
+                                <td><input type="checkbox" value="add_products" class="perm-check" aria-label="إضافة المنتجات"></td>
+                                <td><input type="checkbox" value="delete_products" class="perm-check" aria-label="حذف المنتجات"></td>
                             </tr>
                             <tr>
-                                <td style="text-align: right; padding: 10px; font-weight: bold;">العملاء</td>
-                                <td><input type="checkbox" value="page_customers" class="perm-check"></td>
-                                <td><input type="checkbox" value="add_customers" class="perm-check"></td>
-                                <td><input type="checkbox" value="delete_customers" class="perm-check"></td>
+                                <td>العملاء</td>
+                                <td><input type="checkbox" value="page_customers" class="perm-check" aria-label="دخول العملاء"></td>
+                                <td><input type="checkbox" value="add_customers" class="perm-check" aria-label="إضافة العملاء"></td>
+                                <td><input type="checkbox" value="delete_customers" class="perm-check" aria-label="حذف العملاء"></td>
                             </tr>
                             <tr>
-                                <td style="text-align: right; padding: 10px; font-weight: bold;">لوحة التحكم</td>
-                                <td><input type="checkbox" value="page_dashboard" class="perm-check"></td>
-                                <td>-</td>
-                                <td>-</td>
+                                <td>لوحة التحكم</td>
+                                <td><input type="checkbox" value="page_dashboard" class="perm-check" aria-label="دخول لوحة التحكم"></td>
+                                <td><span class="na">—</span></td>
+                                <td><span class="na">—</span></td>
                             </tr>
                             <tr>
-                                <td style="text-align: right; padding: 10px; font-weight: bold;">التنبيهات</td>
-                                <td><input type="checkbox" value="page_alerts" class="perm-check"></td>
-                                <td>-</td>
-                                <td>-</td>
+                                <td>التنبيهات</td>
+                                <td><input type="checkbox" value="page_alerts" class="perm-check" aria-label="دخول التنبيهات"></td>
+                                <td><span class="na">—</span></td>
+                                <td><span class="na">—</span></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="modal-actions" style="justify-content: center; gap: 10px;">
-                    <button type="submit" id="submitBtn">إضافة مستخدم</button>
-                    <button type="button" id="cancelEditBtn" class="hidden" onclick="resetForm()"
-                        style="background: #666;">إلغاء التعديل</button>
+
+                <div class="form-actions" style="justify-content: center;">
+                    <button type="submit" id="submitBtn" class="btn btn-primary">
+                        <svg class="ui-icon"><use href="#i-plus"></use></svg>إضافة مستخدم
+                    </button>
+                    <button type="button" id="cancelEditBtn" class="hidden btn-ghost" onclick="resetForm()">
+                        <svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء التعديل
+                    </button>
                 </div>
             </form>
-        </div>
+        </section>
 
-        <div class="card">
-            <h2>المستخدمين الحاليين</h2>
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2><svg class="icon"><use href="#i-users"></use></svg>المستخدمون الحاليون</h2>
+                    <p class="sub">راجع صلاحيات كل مستخدم وعدّلها أو احذفه عند الحاجة.</p>
+                </div>
+            </div>
             <div class="table-container">
                 <table class="user-table">
                     <thead>
@@ -147,7 +145,7 @@
                     <tbody id="usersTableBody"></tbody>
                 </table>
             </div>
-        </div>
+        </section>
     </div>
 
     <!-- مودال تغيير كلمة مرور الأدمن -->
@@ -155,15 +153,23 @@
         <div class="modal-content">
             <h2><svg class="ui-icon"><use href="#i-lock"></use></svg>تغيير كلمة مرور الأدمن</h2>
             <form id="changePasswordForm">
-                <div style="display: flex; flex-direction: column; gap: 15px; margin: 20px 0;">
-                    <input type="password" id="oldPassword" placeholder="كلمة المرور الحالية" required>
-                    <input type="password" id="newPassword" placeholder="كلمة المرور الجديدة" required>
-                    <input type="password" id="confirmNewPassword" placeholder="تأكيد كلمة المرور الجديدة" required>
+                <div style="display: flex; flex-direction: column; gap: 14px; margin: 18px 0;">
+                    <div class="form-field">
+                        <label for="oldPassword">كلمة المرور الحالية</label>
+                        <input type="password" id="oldPassword" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="newPassword">كلمة المرور الجديدة</label>
+                        <input type="password" id="newPassword" placeholder="كلمة المرور الجديدة" autocomplete="new-password" required>
+                    </div>
+                    <div class="form-field">
+                        <label for="confirmNewPassword">تأكيد كلمة المرور الجديدة</label>
+                        <input type="password" id="confirmNewPassword" placeholder="تأكيد كلمة المرور الجديدة" autocomplete="new-password" required>
+                    </div>
                 </div>
-                <div class="modal-actions" style="display: flex; justify-content: center; gap: 10px;">
-                    <button type="submit" style="background: #4CAF50;">حفظ</button>
-                    <button type="button" onclick="closeChangePasswordModal()"
-                        style="background: #f44336;">إلغاء</button>
+                <div class="modal-actions" style="justify-content: center;">
+                    <button type="submit" class="btn btn-primary"><svg class="ui-icon"><use href="#i-save"></use></svg>حفظ</button>
+                    <button type="button" class="btn-ghost" onclick="closeChangePasswordModal()"><svg class="ui-icon"><use href="#i-x"></use></svg>إلغاء</button>
                 </div>
             </form>
         </div>

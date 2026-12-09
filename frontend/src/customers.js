@@ -107,8 +107,15 @@ ipcRenderer.on('customers-data', async (event, { customers }) => {
   if (!tbody) return;
   tbody.innerHTML = '';
 
+  const countBadge = document.getElementById('customersCount');
+  if (countBadge) {
+    countBadge.textContent = customers.length === 0
+      ? 'لا يوجد عملاء'
+      : `${customers.length} عميل`;
+  }
+
   if (customers.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="no-customers">لا يوجد عملاء</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="no-customers">لا يوجد عملاء مطابقون للبحث</td></tr>';
     return;
   }
 
@@ -119,32 +126,36 @@ ipcRenderer.on('customers-data', async (event, { customers }) => {
   customers.forEach((customer) => {
     // الرصيد يأتي محسوباً من الخادم في نفس الاستعلام (بدون طلب لكل عميل)
     const totalBalance = Number(customer.total_balance) || 0;
+    const balanceClass = totalBalance > 0 ? 'debt' : 'zero';
 
     const row = document.createElement('tr');
     row.style.cursor = 'pointer';
     row.innerHTML = `
-      <td>${counter++} <small style="color:#888; font-size: 0.8em;">(ID: ${customer.id})</small></td>
-      <td class="customer-name">${customer.name}</td>
-      <td>${customer.phone || 'غير محدد'}</td>
-      <td>${customer.date}</td>
-      <td class="${totalBalance > 0 ? 'text-danger' : ''}">
-        ${Number(totalBalance).toFixed(2)} ج
+      <td>
+        <strong>${counter++}</strong>
+        <span class="customer-id">ID: ${customer.id}</span>
+      </td>
+      <td class="customer-name-cell">${customer.name}</td>
+      <td>${customer.phone || '<span class="perm-chip muted">غير محدد</span>'}</td>
+      <td><span dir="ltr">${customer.date}</span></td>
+      <td>
+        <span class="balance-pill ${balanceClass}">${Number(totalBalance).toFixed(2)} ج</span>
       </td>
       <td class="customer-actions">
         <button onclick="openCustomerAccount(${customer.id})" class="btn-primary btn-small">
           فتح
         </button>
-        <button onclick='openEditCustomer(${JSON.stringify(customer)})' class="btn-small">
+        <button onclick='openEditCustomer(${JSON.stringify(customer)})' class="btn-soft btn-small icon-btn" title="تعديل">
           <svg class="ui-icon only"><use href="#i-pencil"></use></svg>
         </button>
-        <button onclick="deleteCustomer(${customer.id}, '${customer.name.replace(/'/g, "\\'")}')" class="btn-small btn-danger">
+        <button onclick="deleteCustomer(${customer.id}, '${customer.name.replace(/'/g, "\\'")}')" class="btn-danger btn-small icon-btn" title="حذف">
           <svg class="ui-icon only"><use href="#i-trash"></use></svg>
         </button>
       </td>
     `;
 
     row.addEventListener('click', (e) => {
-      if (!e.target.matches('button')) {
+      if (!e.target.closest('button')) {
         openCustomerAccount(customer.id);
       }
     });

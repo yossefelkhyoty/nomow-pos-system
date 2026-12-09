@@ -38,7 +38,7 @@ function createSaveIndicator() {
     border-radius: 4px;
     z-index: 1000;
     display: none;
-    font-family: 'Tajawal', sans-serif;
+    font-family: var(--nm-font, 'IBM Plex Sans Arabic', sans-serif);
   `;
   document.body.appendChild(indicator);
   return indicator;
@@ -727,18 +727,11 @@ function addProductRow(product) {
   addRowSilent();
 }
 
-// التحقق من إشعارات انخفاض المخزون
+// تحديث حالة المخزون المنخفض بهدوء (بدون إشعار متكرر عند كل عملية بيع/إضافة)
 async function checkLowStockNotification() {
   try {
-    const lowStockProducts = await ipcRenderer.invoke('get-low-stock-products');
-
-    if (lowStockProducts.length > 0) {
-      showNotification(`هناك ${lowStockProducts.length} منتجات وصلت للحد الأدنى من المخزون!`, "warning");
-    }
-
-    // تحديث شارة الجرس
+    // تحديث شارة الجرس فقط — تفاصيل المخزون متاحة في صفحة التنبيهات
     updateNotificationBadge();
-
   } catch (err) {
     console.error('Error checking low stock:', err);
   }
