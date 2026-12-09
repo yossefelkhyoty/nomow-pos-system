@@ -1409,8 +1409,8 @@ function createRowFragment(data = {}) {
         <td><input type="number" class="price" value="${priceVal}" step="0.01" placeholder="السعر"></td>
         <td class="total">${totalVal.toFixed(2)}</td>
         <td><span class="type-badge sale">مبيعات</span></td>
-        <td><input type="text" class="notes" value="${(data.notes || '').replace(/"/g, '&quot;')}" placeholder="ملاحظات"></td>
         <td>
+            <input type="hidden" class="notes" value="${(data.notes || '').replace(/"/g, '&quot;')}">
             <div style="display: flex; gap: 10px; align-items: center; justify-content: center;">
                 <input type="checkbox" class="row-select" style="width: 30px; height: 30px; cursor: pointer; margin: 0;">
                 <button onclick="deleteRow(this)" class="btn-delete" style="margin: 0; padding: 5px; font-size: 16px;width: 40px; height: 40px;"><svg class="ui-icon only"><use href="#i-trash"></use></svg></button>
@@ -1457,9 +1457,7 @@ function createReturnRowFragment(data = {}) {
         <td class="total">-${totalVal.toFixed(2)}</td>
         <td><span class="type-badge return">مرتجع</span></td>
         <td>
-            <input type="text" class="notes" value="${(data.notes || '').replace(/"/g, '&quot;')}" placeholder="ملاحظات">
-        </td>
-        <td>
+            <input type="hidden" class="notes" value="${(data.notes || '').replace(/"/g, '&quot;')}">
             <div style="display: flex; gap: 8px; align-items: center; justify-content: center;">
                 <input type="checkbox" class="row-select" style="width: 20px; height: 20px; cursor: pointer; margin: 0;">
                 <button onclick="deleteRow(this)" class="btn-delete" style="margin: 0; padding: 5px; font-size: 16px;"><svg class="ui-icon only"><use href="#i-trash"></use></svg></button>

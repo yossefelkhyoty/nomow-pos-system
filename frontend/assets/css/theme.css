@@ -99,12 +99,12 @@
   --nm-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 14px 30px -18px rgba(15, 23, 42, 0.24);
 
   /* الهوية */
-  --nm-brand: #4f46e5;
-  --nm-brand-strong: #4338ca;
-  --nm-brand-soft: rgba(79, 70, 229, 0.1);
-  --nm-brand-soft-strong: rgba(79, 70, 229, 0.18);
-  --nm-gradient: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
-  --nm-ring: 0 0 0 3px rgba(79, 70, 229, 0.18);
+  --nm-brand: #12365d;
+  --nm-brand-strong: #0c1e30;
+  --nm-brand-soft: rgba(18, 54, 93, 0.1);
+  --nm-brand-soft-strong: rgba(18, 54, 93, 0.18);
+  --nm-gradient: linear-gradient(135deg, #0c1e30 0%, #12365d 100%);
+  --nm-ring: 0 0 0 3px rgba(18, 54, 93, 0.2);
 
   /* الحالات */
   --nm-success: #059669;
@@ -156,7 +156,7 @@ body {
   color: var(--nm-text);
   background: var(--nm-bg);
   text-align: right;
-  padding: 18px;
+  padding: 14px;
   margin: 0 0 48px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -251,11 +251,12 @@ td span[dir="ltr"] {
 header {
   background: var(--nm-gradient) !important;
   color: #fff;
-  padding: 16px 20px !important;
+  padding: 22px 26px !important;
   margin: 0 auto 18px !important;
-  max-width: 1240px;
+  width: 100%;
+  max-width: none;
   border-radius: var(--nm-radius-lg) !important;
-  box-shadow: 0 14px 34px -20px rgba(67, 56, 202, 0.65) !important;
+  box-shadow: 0 18px 40px -22px rgba(12, 30, 48, 0.7) !important;
   position: relative;
   overflow: hidden;
 }
@@ -275,7 +276,7 @@ header h1 {
   box-shadow: none !important;
   text-shadow: none !important;
   color: #fff !important;
-  font-size: 1.45rem !important;
+  font-size: 1.75rem !important;
   font-weight: 700;
   letter-spacing: 0;
   text-align: center;
@@ -298,8 +299,8 @@ nav {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 10px;
+  margin-top: 16px;
   position: relative;
   z-index: 1;
 }
@@ -308,14 +309,14 @@ nav button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
   white-space: nowrap;
   background: rgba(255, 255, 255, 0.13) !important;
   border: 1px solid rgba(255, 255, 255, 0.22) !important;
   color: #fff !important;
-  padding: 8px 14px !important;
+  padding: 10px 18px !important;
   border-radius: var(--nm-radius-pill) !important;
-  font-size: 0.92rem !important;
+  font-size: 0.98rem !important;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
@@ -358,7 +359,7 @@ nav button.active {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  max-width: 1240px !important;
+  max-width: none !important;
   width: 100%;
   margin: 0 auto !important;
   padding: 0 !important;
@@ -513,7 +514,7 @@ button:hover,
 .btn:hover {
   background: var(--nm-brand-strong);
   transform: translateY(-1px);
-  box-shadow: 0 8px 18px -10px rgba(67, 56, 202, 0.75);
+  box-shadow: 0 8px 18px -10px rgba(12, 30, 48, 0.45);
 }
 
 button:active,
@@ -649,6 +650,92 @@ td .no-customers,
 
 .text-danger { color: var(--nm-danger) !important; font-weight: 700; }
 .text-success { color: var(--nm-success) !important; font-weight: 700; }
+
+/* ---------- جدول معاملات العميل ---------- */
+/* أعمدة الكمية والسعر والإجمالي أضيق حتى تظهر مساحة أوضح لاسم الصنف */
+.transactions-table-wrap table {
+  table-layout: fixed;
+  min-width: 960px;
+}
+
+.transactions-table-wrap th,
+.transactions-table-wrap td {
+  padding: 9px 6px !important;
+}
+
+.transactions-table-wrap th:nth-child(1),
+.transactions-table-wrap td:nth-child(1) {
+  width: 16%;
+}
+
+.transactions-table-wrap th:nth-child(2),
+.transactions-table-wrap td:nth-child(2) {
+  width: 11%;
+}
+
+.transactions-table-wrap th:nth-child(3),
+.transactions-table-wrap td:nth-child(3) {
+  width: 26%;
+}
+
+.transactions-table-wrap th:nth-child(4),
+.transactions-table-wrap td:nth-child(4) {
+  width: 7%;
+}
+
+.transactions-table-wrap th:nth-child(5),
+.transactions-table-wrap td:nth-child(5) {
+  width: 10%;
+}
+
+.transactions-table-wrap th:nth-child(6),
+.transactions-table-wrap td:nth-child(6) {
+  width: 10%;
+}
+
+.transactions-table-wrap th:nth-child(7),
+.transactions-table-wrap td:nth-child(7) {
+  width: 8%;
+}
+
+.transactions-table-wrap th:nth-child(8),
+.transactions-table-wrap td:nth-child(8) {
+  width: 12%;
+}
+
+/* حقول الجدول أقصر من الحقول العادية لتبقى الصفوف مضغوطة */
+.transactions-table-wrap td input:not([type="checkbox"]) {
+  height: 34px !important;
+  padding: 4px 6px !important;
+  font-size: 0.85rem !important;
+}
+
+.transactions-table-wrap td input.quantity,
+.transactions-table-wrap td input.price {
+  padding: 4px 4px !important;
+  font-size: 0.8rem !important;
+}
+
+.transactions-table-wrap td.total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--nm-text);
+}
+
+.transactions-table-wrap th:nth-child(4),
+.transactions-table-wrap th:nth-child(5),
+.transactions-table-wrap th:nth-child(6) {
+  white-space: normal;
+  line-height: 1.25;
+  padding: 9px 4px !important;
+}
+
+.transactions-table-wrap td:nth-child(4),
+.transactions-table-wrap td:nth-child(5) {
+  padding: 8px 4px !important;
+}
+
 
 /* ---------- البحث ---------- */
 .search-controls {

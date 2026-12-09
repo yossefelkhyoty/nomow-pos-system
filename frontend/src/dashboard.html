@@ -32,22 +32,40 @@
   </header>
 
   <div class="dashboard-container">
-    <!-- فلترة التاريخ -->
+    <!-- فلترة الفترة الزمنية -->
     <div class="dashboard-filters">
-      <div style="font-weight: bold; margin-left: 10px;"><svg class="ui-icon"><use href="#i-calendar"></use></svg>التصفية:</div>
-      <select id="periodFilter" onchange="loadDashboardData()">
-        <option value="today">اليوم</option>
-        <option value="week">هذا الأسبوع</option>
-        <option value="month">هذا الشهر</option>
-        <option value="last_month">الشهر السابق</option>
-        <option value="last30">آخر 30 يوماً</option>
-        <option value="year">هذه السنة</option>
-        <option value="all" selected>الكل</option>
-        <option value="custom">تاريخ مخصص</option>
-      </select>
-      <div id="customDates" style="display: none; align-items: center; gap: 10px;">
-        من: <input type="date" id="customStartDate" onchange="loadDashboardData()">
-        إلى: <input type="date" id="customEndDate" onchange="loadDashboardData()">
+      <div class="filter-head">
+        <span class="filter-title"><svg class="ui-icon"><use href="#i-calendar"></use></svg>الفترة</span>
+        <div class="period-chips" id="periodChips" role="group" aria-label="تصفية حسب الفترة">
+          <button type="button" class="period-chip" data-period="today" onclick="selectPeriod('today')">اليوم</button>
+          <button type="button" class="period-chip" data-period="yesterday" onclick="selectPeriod('yesterday')">أمس</button>
+          <button type="button" class="period-chip" data-period="week" onclick="selectPeriod('week')">هذا الأسبوع</button>
+          <button type="button" class="period-chip" data-period="month" onclick="selectPeriod('month')">هذا الشهر</button>
+          <button type="button" class="period-chip" data-period="last_month" onclick="selectPeriod('last_month')">الشهر السابق</button>
+          <button type="button" class="period-chip" data-period="last30" onclick="selectPeriod('last30')">آخر 30 يوماً</button>
+          <button type="button" class="period-chip" data-period="year" onclick="selectPeriod('year')">هذه السنة</button>
+          <button type="button" class="period-chip active" data-period="all" onclick="selectPeriod('all')">الكل</button>
+          <button type="button" class="period-chip" data-period="custom" onclick="selectPeriod('custom')"><svg class="ui-icon only"><use href="#i-calendar"></use></svg>مخصص</button>
+        </div>
+      </div>
+
+      <div id="customDates" class="custom-dates" hidden>
+        <label class="custom-date-field">
+          <span>من</span>
+          <input type="date" id="customStartDate">
+        </label>
+        <label class="custom-date-field">
+          <span>إلى</span>
+          <input type="date" id="customEndDate">
+        </label>
+        <button type="button" class="btn-apply-range" onclick="applyCustomRange()">
+          <svg class="ui-icon"><use href="#i-search"></use></svg>تطبيق
+        </button>
+      </div>
+
+      <div class="period-summary">
+        <svg class="ui-icon only"><use href="#i-info"></use></svg>
+        <span id="periodSummaryText">جاري تحميل الفترة...</span>
       </div>
     </div>
 
@@ -133,6 +151,11 @@
         </div>
       </div>
     </div>
+
+    <p class="muted small dashboard-scope-note">
+      <svg class="ui-icon"><use href="#i-info"></use></svg>
+      بطاقات «عدد المنتجات» و«مخزون منخفض» و«عدد العملاء» و«مستحقات العملاء» تعرض الحالة الحالية ولا تتأثر بالفترة المحددة.
+    </p>
 
     <!-- رسم بياني بسيط -->
     <div class="dashboard-section">

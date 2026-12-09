@@ -51,8 +51,8 @@
       box-shadow: none;
     }
     .ui-select-option.selected {
-      background: rgba(15, 118, 110, 0.1);
-      color: #0f766e;
+      background: rgba(18, 54, 93, 0.1);
+      color: #12365d;
       font-weight: 800;
     }
     .ui-select-option.selected::after {
@@ -61,7 +61,7 @@
       height: 7px;
       flex: 0 0 auto;
       border-radius: 50%;
-      background: #0f766e;
+      background: #12365d;
     }
   `;
   document.head.appendChild(style);

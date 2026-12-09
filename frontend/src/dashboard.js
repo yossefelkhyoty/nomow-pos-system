@@ -40,69 +40,192 @@ function statusBadgeClass(status) {
   return 'badge badge-success';
 }
 
-// تحميل بيانات الداشبورد
-async function loadDashboardData() {
-  const periodSelect = document.getElementById('periodFilter');
-  const period = periodSelect ? periodSelect.value : 'all';
-  currentPeriod = period;
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
 
-  let startDate, endDate;
+function addDaysToDateString(dateStr, days) {
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  date.setDate(date.getDate() + days);
+  return getLocalDateString(date);
+}
+
+function formatShortDate(dateStr) {
+  if (!dateStr) return '—';
+  const [y, m, d] = String(dateStr).split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function countDays(startDate, endDate) {
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  const diff = Math.round((end - start) / 86400000);
+  return diff >= 0 ? diff + 1 : 0;
+}
+
+const PERIOD_LABELS = {
+  today: 'اليوم',
+  yesterday: 'أمس',
+  week: 'هذا الأسبوع',
+  month: 'هذا الشهر',
+  last_month: 'الشهر السابق',
+  last30: 'آخر 30 يوماً',
+  year: 'هذه السنة',
+  all: 'كل الفترات',
+  custom: 'فترة مخصصة'
+};
+
+// حساب بداية ونهاية الفترة المختارة
+function getPeriodRange(period) {
   const now = new Date();
-  const todayStr = getLocalDateString(now);
+  const today = getLocalDateString(now);
 
-  if (period === 'today') {
-    startDate = endDate = todayStr;
-  } else if (period === 'week') {
-    const dayOfWeek = now.getDay(); // 0 (Sun) to 6 (Sat)
-    const diff = now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1);
-    const start = new Date(now);
-    start.setDate(diff);
-    startDate = getLocalDateString(start);
-    endDate = todayStr;
-  } else if (period === 'month') {
-    startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    endDate = todayStr;
-  } else if (period === 'last_month') {
-    const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const year = lastMonthDate.getFullYear();
-    const month = lastMonthDate.getMonth();
-    startDate = `${year}-${String(month + 1).padStart(2, '0')}-01`;
-    const lastDay = new Date(year, month + 1, 0).getDate();
-    endDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-  } else if (period === 'last30') {
-    const start = new Date(now);
-    start.setDate(start.getDate() - 29);
-    startDate = getLocalDateString(start);
-    endDate = todayStr;
-  } else if (period === 'year') {
-    startDate = `${now.getFullYear()}-01-01`;
-    endDate = todayStr;
-  } else if (period === 'all') {
-    startDate = '2000-01-01';
-    endDate = todayStr;
+  switch (period) {
+    case 'today':
+      return { start: today, end: today };
+
+    case 'yesterday': {
+      const day = addDaysToDateString(today, -1);
+      return { start: day, end: day };
+    }
+
+    case 'week': {
+      // الأسبوع يبدأ السبت (المتعارف عليه في مصر)
+      const offset = (now.getDay() + 1) % 7;
+      return { start: addDaysToDateString(today, -offset), end: today };
+    }
+
+    case 'month':
+      return {
+        start: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-01`,
+        end: today
+      };
+
+    case 'last_month': {
+      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const year = lastMonth.getFullYear();
+      const month = lastMonth.getMonth();
+      const lastDay = new Date(year, month + 1, 0).getDate();
+      return {
+        start: `${year}-${pad2(month + 1)}-01`,
+        end: `${year}-${pad2(month + 1)}-${pad2(lastDay)}`
+      };
+    }
+
+    case 'last30':
+      return { start: addDaysToDateString(today, -29), end: today };
+
+    case 'year':
+      return { start: `${now.getFullYear()}-01-01`, end: today };
+
+    case 'custom': {
+      const startInput = document.getElementById('customStartDate');
+      const endInput = document.getElementById('customEndDate');
+      return {
+        start: startInput ? startInput.value : '',
+        end: endInput ? endInput.value : ''
+      };
+    }
+
+    case 'all':
+    default:
+      return { start: '2000-01-01', end: today };
+  }
+}
+
+function updatePeriodSummary(period, start, end) {
+  const el = document.getElementById('periodSummaryText');
+  if (!el) return;
+
+  const label = PERIOD_LABELS[period] || '';
+  if (!start || !end) {
+    el.textContent = 'اختر تاريخ البداية والنهاية ثم اضغط «تطبيق».';
+    return;
   }
 
-  // إظهار/إخفاء حقول التاريخ المخصص
-  const customDatesDiv = document.getElementById('customDates');
-  if (customDatesDiv) {
-    customDatesDiv.style.display = period === 'custom' ? 'flex' : 'none';
+  if (period === 'today' || period === 'yesterday') {
+    el.textContent = `${label} — ${formatShortDate(start)}`;
+    return;
   }
+
+  if (period === 'all') {
+    el.textContent = `كل الحركات المسجلة حتى ${formatShortDate(end)}`;
+    return;
+  }
+
+  const days = countDays(start, end);
+  el.textContent = `${label} — من ${formatShortDate(start)} إلى ${formatShortDate(end)} (${days} ${days === 1 ? 'يوم' : 'أيام'})`;
+}
+
+function markActivePeriod(period) {
+  document.querySelectorAll('.period-chip').forEach((chip) => {
+    chip.classList.toggle('active', chip.dataset.period === period);
+  });
+}
+
+// تفعيل فترة جاهزة من أزرار التصفية
+function selectPeriod(period) {
+  currentPeriod = period;
+  markActivePeriod(period);
+
+  const customDates = document.getElementById('customDates');
+  if (customDates) customDates.hidden = period !== 'custom';
 
   if (period === 'custom') {
-    const customStart = document.getElementById('customStartDate');
-    const customEnd = document.getElementById('customEndDate');
-    startDate = customStart ? customStart.value : '';
-    endDate = customEnd ? customEnd.value : '';
-    if (!startDate || !endDate) return;
+    const startInput = document.getElementById('customStartDate');
+    const endInput = document.getElementById('customEndDate');
+    const now = new Date();
+    if (startInput && !startInput.value) {
+      startInput.value = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-01`;
+    }
+    if (endInput && !endInput.value) {
+      endInput.value = getLocalDateString(now);
+    }
+    updatePeriodSummary('custom', startInput ? startInput.value : '', endInput ? endInput.value : '');
+    if (startInput) startInput.focus();
+    return;
   }
 
-  currentStartDate = startDate;
-  currentEndDate = endDate;
+  loadDashboardData();
+}
+
+// تطبيق الفترة المخصصة بعد التحقق من التاريخين
+function applyCustomRange() {
+  const startInput = document.getElementById('customStartDate');
+  const endInput = document.getElementById('customEndDate');
+  if (!startInput || !endInput) return;
+
+  if (!startInput.value || !endInput.value) {
+    showNotification('اختر تاريخ البداية وتاريخ النهاية أولاً', 'error');
+    return;
+  }
+
+  if (startInput.value > endInput.value) {
+    const temp = startInput.value;
+    startInput.value = endInput.value;
+    endInput.value = temp;
+  }
+
+  currentPeriod = 'custom';
+  markActivePeriod('custom');
+  loadDashboardData();
+}
+
+// تحميل بيانات الداشبورد
+async function loadDashboardData() {
+  const period = currentPeriod;
+  const range = getPeriodRange(period);
+  if (!range.start || !range.end) return;
+
+  currentStartDate = range.start;
+  currentEndDate = range.end;
+  updatePeriodSummary(period, range.start, range.end);
 
   try {
     const dashboardData = await ipcRenderer.invoke('get-dashboard-data', {
-      startDate,
-      endDate
+      startDate: range.start,
+      endDate: range.end
     });
 
     updateDashboard(dashboardData);
@@ -493,6 +616,11 @@ async function restoreDatabaseBackup() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  window.selectPeriod = selectPeriod;
+  window.applyCustomRange = applyCustomRange;
+  window.loadDashboardData = loadDashboardData;
+
+  markActivePeriod(currentPeriod);
   loadDashboardData();
   updateNotificationBadge();
   setInterval(updateNotificationBadge, 30000);
